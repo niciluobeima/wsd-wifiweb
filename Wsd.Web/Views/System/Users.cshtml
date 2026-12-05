@@ -1,0 +1,250 @@
+@using Wsd.Common.Result
+@{
+    ViewBag.Title = "用户管理";
+    var data = ViewBag.Data as PagedResult<Wsd.Domain.Entitys.System.SYS_User> ?? new PagedResult<Wsd.Domain.Entitys.System.SYS_User>();
+    string keyword = ViewBag.Keyword as string;
+    string baseQuery = "/System/Users?1=1" + (string.IsNullOrEmpty(keyword) ? "" : "&keyword=" + Url.Encode(keyword));
+}
+
+<div class="wsy-card">
+    <div class="wsy-card-body">
+        <form method="get" action="/System/Users" class="wsy-filter">
+            <div style="flex:1 1 260px;">
+                <label class="form-label" style="font-size:12.5px;color:var(--wsy-muted);margin-bottom:3px;">关键字</label>
+                <input type="text" class="form-control form-control-sm" name="keyword" value="@keyword" placeholder="账号 / 姓名" />
+            </div>
+            <div>
+                <button class="btn btn-sm btn-primary" type="submit"><i class="bi bi-search me-1"></i>查询</button>
+                <a class="btn btn-sm btn-outline-secondary" href="/System/Users">重置</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="wsy-card">
+    <div class="wsy-card-head">
+        <h3 class="wsy-card-title"><i class="bi bi-people"></i>用户列表</h3>
+        <div class="d-flex gap-2 align-items-center">
+            <span style="font-size:12.5px;color:var(--wsy-muted);">共 @data.Total 个账号</span>
+            <button class="btn btn-sm btn-primary" id="btnAdd"><i class="bi bi-person-plus me-1"></i>新增用户</button>
+        </div>
+    </div>
+    <div class="wsy-card-body p-0">
+        <table class="wsy-table">
+            <thead>
+                <tr>
+                    <th>登录账号</th>
+                    <th>姓名</th>
+                    <th>角色</th>
+                    <th>联系电话</th>
+                    <th>状态</th>
+                    <th>最后登录</th>
+                    <th>创建时间</th>
+                    <th style="width:170px;">操作</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var user in data.Items)
+                {
+                    <tr>
+                        <td><code style="color:var(--wsy-primary);">@user.UserName</code></td>
+                        <td>@user.RealName</td>
+                        <td>
+                            @if (user.Role == Wsd.Common.Const.WsdConst.RoleAdmin)
+                            {
+                                <span class="wsy-tag red">超级管理员</span>
+                            }
+                            else if (user.Role == Wsd.Common.Const.WsdConst.RoleOperator)
+                            {
+                                <span class="wsy-tag blue">值班员</span>
+                            }
+                            else
+                            {
+                                <span class="wsy-tag gray">查看者</span>
+                            }
+                        </td>
+                        <td>@user.Phone</td>
+                        <td>
+                            @if (user.Status == 1)
+                            {
+                                <span class="wsy-tag green">启用</span>
+                            }
+                            else
+                            {
+                                <span class="wsy-tag gray">停用</span>
+                            }
+                        </td>
+                        <td style="font-size:12.5px;color:var(--wsy-muted);">
+                            @(user.LastLoginTime.HasValue ? user.LastLoginTime.Value.ToString("yyyy-MM-dd HH:mm") : "从未登录")
+                        </td>
+                        <td style="font-size:12.5px;color:var(--wsy-muted);">@user.CreateTime.ToString("yyyy-MM-dd")</td>
+                        <td>
+                            <button class="wsy-link-btn btn-edit" data-id="@user.Id">编辑</button>
+                            <button class="wsy-link-btn btn-reset" data-id="@user.Id" data-name="@user.UserName">重置密码</button>
+                            <button class="wsy-link-btn danger btn-del" data-id="@user.Id" data-name="@user.UserName">删除</button>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+
+        <div class="wsy-pager">
+            <span>第 @data.PageIndex / @(data.PageCount == 0 ? 1 : data.PageCount) 页</span>
+            <div class="wsy-pager-btns">
+                <a class="btn btn-sm btn-outline-secondary @(data.PageIndex <= 1 ? "disabled" : "")" href="@(baseQuery)&pageIndex=@(data.PageIndex - 1)">上一页</a>
+                <a class="btn btn-sm btn-outline-secondary @(data.PageIndex >= data.PageCount ? "disabled" : "")" href="@(baseQuery)&pageIndex=@(data.PageIndex + 1)">下一页</a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="userModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="userModalTitle">新增用户</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="userId" value="0" />
+                <div class="mb-3">
+                    <label class="wsy-form-label">登录账号</label>
+                    <input type="text" class="form-control" id="userName" />
+                    <div class="wsy-form-tip" id="userNameTip">建议用姓名拼音，创建后不建议修改</div>
+                </div>
+                <div class="mb-3">
+                    <label class="wsy-form-label">姓名</label>
+                    <input type="text" class="form-control" id="realName" />
+                </div>
+                <div class="mb-3">
+                    <label class="wsy-form-label">角色</label>
+                    <select class="form-select" id="role">
+                        <option value="Operator">值班员（看数据、处理报警、调校）</option>
+                        <option value="Viewer">查看者（只读）</option>
+                        <option value="Admin">超级管理员（全部功能）</option>
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label class="wsy-form-label">联系电话</label>
+                    <input type="text" class="form-control" id="phone" />
+                </div>
+                <div class="mb-3" id="passwordRow">
+                    <label class="wsy-form-label">初始密码</label>
+                    <input type="text" class="form-control" id="password" placeholder="留空则使用默认密码 123456" />
+                </div>
+                <div>
+                    <label class="wsy-form-label">状态</label>
+                    <select class="form-select" id="status">
+                        <option value="1">启用</option>
+                        <option value="0">停用</option>
+                    </select>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-outline-secondary" data-bs-dismiss="modal">取消</button>
+                <button class="btn btn-primary" id="btnSaveUser">保存</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section scripts {
+    <script>
+        var userModal = new bootstrap.Modal(document.getElementById('userModal'));
+
+        document.getElementById('btnAdd').addEventListener('click', function () {
+            document.getElementById('userId').value = 0;
+            document.getElementById('userName').value = '';
+            document.getElementById('userName').disabled = false;
+            document.getElementById('realName').value = '';
+            document.getElementById('role').value = 'Operator';
+            document.getElementById('phone').value = '';
+            document.getElementById('password').value = '';
+            document.getElementById('status').value = '1';
+            document.getElementById('passwordRow').style.display = '';
+            document.getElementById('userModalTitle').textContent = '新增用户';
+            userModal.show();
+        });
+
+        document.querySelectorAll('.btn-edit').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                var id = btn.getAttribute('data-id');
+                fetch('/System/UserInfo?id=' + id, { credentials: 'same-origin', headers: { Accept: 'application/json' } })
+                    .then(function (r) { return r.json(); })
+                    .then(function (res) {
+                        if (!res || res.code !== 0) { wsy.error((res && res.message) || '读取失败'); return; }
+                        var user = res.data;
+                        document.getElementById('userId').value = user.id;
+                        document.getElementById('userName').value = user.userName;
+                        document.getElementById('userName').disabled = true;
+                        document.getElementById('realName').value = user.realName || '';
+                        document.getElementById('role').value = user.role;
+                        document.getElementById('phone').value = user.phone || '';
+                        document.getElementById('status').value = String(user.status);
+                        document.getElementById('passwordRow').style.display = 'none';
+                        document.getElementById('userModalTitle').textContent = '编辑用户：' + user.userName;
+                        userModal.show();
+                    });
+            });
+        });
+
+        document.getElementById('btnSaveUser').addEventListener('click', function () {
+            var id = parseInt(document.getElementById('userId').value, 10);
+
+            if (id > 0) {
+                wsy.post('/System/UpdateUser', {
+                    id: id,
+                    realName: document.getElementById('realName').value.trim(),
+                    role: document.getElementById('role').value,
+                    phone: document.getElementById('phone').value.trim(),
+                    status: document.getElementById('status').value
+                }).then(handleSave);
+            } else {
+                var userName = document.getElementById('userName').value.trim();
+                if (!userName) { wsy.error('请填写登录账号'); return; }
+
+                wsy.post('/System/CreateUser', {
+                    userName: userName,
+                    realName: document.getElementById('realName').value.trim(),
+                    role: document.getElementById('role').value,
+                    phone: document.getElementById('phone').value.trim(),
+                    password: document.getElementById('password').value,
+                    status: document.getElementById('status').value
+                }).then(handleSave);
+            }
+        });
+
+        function handleSave(res) {
+            if (res.code === 0) {
+                userModal.hide();
+                wsy.ok(res.message);
+                setTimeout(function () { location.reload(); }, 900);
+            } else {
+                wsy.error(res.message);
+            }
+        }
+
+        document.querySelectorAll('.btn-reset').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                var pwd = prompt('为账号「' + btn.getAttribute('data-name') + '」设置新密码（留空则重置为 123456）：', '');
+                if (pwd === null) return;
+
+                wsy.post('/System/ResetPassword', { id: btn.getAttribute('data-id'), newPassword: pwd })
+                    .then(function (res) {
+                        if (res.code === 0) { wsy.ok(res.message); } else { wsy.error(res.message); }
+                    });
+            });
+        });
+
+        document.querySelectorAll('.btn-del').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                wsy.confirm('确定删除账号「' + btn.getAttribute('data-name') + '」吗？', function () {
+                    wsy.post('/System/DeleteUser', { id: btn.getAttribute('data-id') }).then(function (res) {
+                        if (res.code === 0) { wsy.ok(res.message); setTimeout(function () { location.reload(); }, 700); }
+                        else { wsy.error(res.message); }
+                    });
+                });
+            });
+        });
+    </script>
+}

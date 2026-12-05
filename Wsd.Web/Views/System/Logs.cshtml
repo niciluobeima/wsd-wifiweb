@@ -1,0 +1,84 @@
+@using Wsd.Common.Result
+@{
+    ViewBag.Title = "操作日志";
+    var data = ViewBag.Data as PagedResult<Wsd.Domain.Entitys.System.SYS_OperLog> ?? new PagedResult<Wsd.Domain.Entitys.System.SYS_OperLog>();
+    string keyword = ViewBag.Keyword as string;
+    DateTime? from = ViewBag.From as DateTime?;
+    DateTime? to = ViewBag.To as DateTime?;
+
+    var baseQuery = new System.Text.StringBuilder("/System/Logs?1=1");
+    if (!string.IsNullOrEmpty(keyword)) { baseQuery.Append("&keyword=" + Url.Encode(keyword)); }
+    if (from.HasValue) { baseQuery.Append("&from=" + from.Value.ToString("yyyy-MM-dd")); }
+    if (to.HasValue) { baseQuery.Append("&to=" + to.Value.ToString("yyyy-MM-dd")); }
+}
+
+<div class="wsy-card">
+    <div class="wsy-card-body">
+        <form method="get" action="/System/Logs" class="wsy-filter" style="align-items:flex-end;">
+            <div style="flex:1 1 220px;">
+                <label class="form-label" style="font-size:12.5px;color:var(--wsy-muted);margin-bottom:3px;">关键字</label>
+                <input type="text" class="form-control form-control-sm" name="keyword" value="@keyword" placeholder="操作人 / 模块 / 动作" />
+            </div>
+            <div>
+                <label class="form-label" style="font-size:12.5px;color:var(--wsy-muted);margin-bottom:3px;">开始日期</label>
+                <input type="date" class="form-control form-control-sm" name="from" value="@(from.HasValue ? from.Value.ToString("yyyy-MM-dd") : "")" />
+            </div>
+            <div>
+                <label class="form-label" style="font-size:12.5px;color:var(--wsy-muted);margin-bottom:3px;">结束日期</label>
+                <input type="date" class="form-control form-control-sm" name="to" value="@(to.HasValue ? to.Value.ToString("yyyy-MM-dd") : "")" />
+            </div>
+            <div>
+                <button class="btn btn-sm btn-primary" type="submit"><i class="bi bi-search me-1"></i>查询</button>
+                <a class="btn btn-sm btn-outline-secondary" href="/System/Logs">重置</a>
+                <a class="btn btn-sm btn-outline-secondary" href="/System/LoginLogs">登录日志</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="wsy-card">
+    <div class="wsy-card-head">
+        <h3 class="wsy-card-title"><i class="bi bi-journal-code"></i>操作日志</h3>
+        <span style="font-size:12.5px;color:var(--wsy-muted);">共 @data.Total 条</span>
+    </div>
+    <div class="wsy-card-body p-0">
+        @if (data.Items.Count == 0)
+        {
+            <div class="wsy-empty"><i class="bi bi-inbox"></i>没有日志</div>
+        }
+        else
+        {
+            <table class="wsy-table">
+                <thead>
+                    <tr>
+                        <th style="width:150px;">时间</th>
+                        <th style="width:120px;">操作人</th>
+                        <th style="width:110px;">模块</th>
+                        <th style="width:130px;">动作</th>
+                        <th>明细</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var log in data.Items)
+                    {
+                        <tr>
+                            <td style="white-space:nowrap;font-size:12.5px;">@log.CreateTime.ToString("yyyy-MM-dd HH:mm:ss")</td>
+                            <td>@log.UserName</td>
+                            <td>@log.Module</td>
+                            <td>@log.Action</td>
+                            <td style="font-size:12.5px;color:var(--wsy-muted);">@log.Detail</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+
+            <div class="wsy-pager">
+                <span>第 @data.PageIndex / @(data.PageCount == 0 ? 1 : data.PageCount) 页</span>
+                <div class="wsy-pager-btns">
+                    <a class="btn btn-sm btn-outline-secondary @(data.PageIndex <= 1 ? "disabled" : "")" href="@(baseQuery)&pageIndex=@(data.PageIndex - 1)">上一页</a>
+                    <a class="btn btn-sm btn-outline-secondary @(data.PageIndex >= data.PageCount ? "disabled" : "")" href="@(baseQuery)&pageIndex=@(data.PageIndex + 1)">下一页</a>
+                </div>
+            </div>
+        }
+    </div>
+</div>

@@ -1,0 +1,125 @@
+@using Wsd.Common.DtoModel
+@{
+    ViewBag.Title = "实时数据";
+    var rows = ViewBag.Rows as List<RealtimeRow> ?? new List<RealtimeRow>();
+    int offlineMinutes = ViewBag.OfflineMinutes == null ? 15 : (int)ViewBag.OfflineMinutes;
+    bool canWrite = ViewBag.CanWrite == true;
+}
+
+<div class="wsy-card">
+    <div class="wsy-card-head">
+        <h3 class="wsy-card-title"><i class="bi bi-table"></i>全部设备实时数据</h3>
+        <div class="d-flex align-items-center gap-2">
+            <span style="font-size:12px;color:var(--wsy-muted);">每 10 秒自动刷新 <span id="lastRefresh"></span></span>
+        </div>
+    </div>
+    <div class="wsy-card-body p-0">
+        @if (rows.Count == 0)
+        {
+            <div class="wsy-empty"><i class="bi bi-inbox"></i>暂无设备</div>
+        }
+        else
+        {
+            <div style="overflow:auto;">
+                <table class="wsy-table" id="realtimeTable">
+                    <thead>
+                        <tr>
+                            <th>编号</th>
+                            <th>设备名称</th>
+                            <th>区域</th>
+                            <th>温度</th>
+                            <th>温度限值</th>
+                            <th>湿度</th>
+                            <th>湿度限值</th>
+                            <th>采集时间</th>
+                            <th>状态</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var row in rows)
+                        {
+                            <tr data-device-id="@row.DeviceId">
+                                <td><code style="color:var(--wsy-primary);">@row.DeviceNo</code></td>
+                                <td>@row.DeviceName</td>
+                                <td>@row.AreaName</td>
+                                <td data-role="temp">
+                                    @(row.TempValue.HasValue ? row.TempValue.Value.ToString("0.0") : "--")
+                                </td>
+                                <td style="font-size:12.5px;color:var(--wsy-muted);">
+                                    @(row.TempDown.HasValue || row.TempUp.HasValue
+                                        ? string.Format("{0} ~ {1}", row.TempDown.HasValue ? row.TempDown.Value.ToString("0.#") : "-", row.TempUp.HasValue ? row.TempUp.Value.ToString("0.#") : "-")
+                                        : "未设限")
+                                </td>
+                                <td data-role="humi">
+                                    @(row.HumiValue.HasValue ? row.HumiValue.Value.ToString("0.0") : "--")
+                                </td>
+                                <td style="font-size:12.5px;color:var(--wsy-muted);">
+                                    @(row.HumiDown.HasValue || row.HumiUp.HasValue
+                                        ? string.Format("{0} ~ {1}", row.HumiDown.HasValue ? row.HumiDown.Value.ToString("0.#") : "-", row.HumiUp.HasValue ? row.HumiUp.Value.ToString("0.#") : "-")
+                                        : "未设限")
+                                </td>
+                                <td data-role="time" style="font-size:12.5px;color:var(--wsy-muted);white-space:nowrap;">@row.CollectTimeText</td>
+                                <td data-role="online">
+                                    @if (row.OnlineStatus == 1)
+                                    {
+                                        <span class="wsy-tag green"><span class="wsy-dot online"></span>在线</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="wsy-tag gray"><span class="wsy-dot offline"></span>离线</span>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+</div>
+
+@section scripts {
+    <script>
+        (function () {
+            function refresh() {
+                fetch('/Data/RealtimeJson', { credentials: 'same-origin', headers: { 'Accept': 'application/json' } })
+                    .then(function (response) { return response.json(); })
+                    .then(function (res) {
+                        if (!res || res.code !== 0 || !res.data) return;
+
+                        (res.data.rows || []).forEach(function (row) {
+                            var tr = document.querySelector('#realtimeTable tr[data-device-id="' + row.deviceId + '"]');
+                            if (!tr) return;
+
+                            var temp = tr.querySelector('[data-role="temp"]');
+                            if (temp) {
+                                temp.textContent = (row.tempValue === null || row.tempValue === undefined) ? '--' : Number(row.tempValue).toFixed(1);
+                            }
+
+                            var humi = tr.querySelector('[data-role="humi"]');
+                            if (humi) {
+                                humi.textContent = (row.humiValue === null || row.humiValue === undefined) ? '--' : Number(row.humiValue).toFixed(1);
+                            }
+
+                            var time = tr.querySelector('[data-role="time"]');
+                            if (time) { time.textContent = row.collectTimeText; }
+
+                            var online = tr.querySelector('[data-role="online"]');
+                            if (online) {
+                                online.innerHTML = row.onlineStatus === 1
+                                    ? '<span class="wsy-tag green"><span class="wsy-dot online"></span>在线</span>'
+                                    : '<span class="wsy-tag gray"><span class="wsy-dot offline"></span>离线</span>';
+                            }
+                        });
+
+                        var stamp = document.getElementById('lastRefresh');
+                        if (stamp) { stamp.textContent = '（' + res.data.serverTime + ' 更新）'; }
+                    })
+                    .catch(function () { });
+            }
+
+            setInterval(refresh, 10000);
+            setTimeout(refresh, 1000);
+        })();
+    </script>
+}

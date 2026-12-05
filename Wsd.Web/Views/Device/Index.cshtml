@@ -1,0 +1,575 @@
+@using Wsd.Common.DtoModel
+@using Wsd.Common.Result
+@{
+    ViewBag.Title = "设备管理";
+
+    var query = ViewBag.Query as DeviceQuery ?? new DeviceQuery();
+    var areas = ViewBag.Areas as List<AreaView> ?? new List<AreaView>();
+    var data = ViewBag.Data as PagedResult<DeviceListView> ?? new PagedResult<DeviceListView>();
+    var stat = ViewBag.Stat as DeviceStatView ?? new DeviceStatView();
+    int offlineMinutes = ViewBag.OfflineMinutes == null ? 15 : (int)ViewBag.OfflineMinutes;
+    bool canWrite = ViewBag.CanWrite == true;
+
+    // 分页链接要把当前筛选条件一起带上，否则翻页就丢筛选
+    var baseQuery = new System.Text.StringBuilder("/Device/Index?1=1");
+    if (!string.IsNullOrEmpty(query.Keyword)) { baseQuery.Append("&Keyword=" + Url.Encode(query.Keyword)); }
+    if (query.AreaId.HasValue) { baseQuery.Append("&AreaId=" + query.AreaId.Value); }
+    if (query.Status.HasValue) { baseQuery.Append("&Status=" + query.Status.Value); }
+    if (query.OnlineStatus.HasValue) { baseQuery.Append("&OnlineStatus=" + query.OnlineStatus.Value); }
+    if (query.PendingOnly) { baseQuery.Append("&PendingOnly=true"); }
+    string baseUrl = baseQuery.ToString();
+
+    bool hasFilter = !string.IsNullOrEmpty(query.Keyword) || query.AreaId.HasValue
+                     || query.Status.HasValue || query.OnlineStatus.HasValue || query.PendingOnly;
+}
+
+@* ============ 状态概览：一张卡分 5 段，点数字直接筛选 ============ *@
+<div class="wsy-overview">
+    <div class="wsy-overview-item">
+        <div class="wsy-overview-icon blue"><i class="bi bi-hdd-network"></i></div>
+        <div class="wsy-overview-meta">
+            <div class="wsy-overview-value">@stat.Total<small>台</small></div>
+            <div class="wsy-overview-label">设备总数</div>
+        </div>
+    </div>
+
+    <a class="wsy-overview-item is-link" href="/Device/Index?OnlineStatus=1">
+        <div class="wsy-overview-icon green"><i class="bi bi-wifi"></i></div>
+        <div class="wsy-overview-meta">
+            <div class="wsy-overview-value">@stat.Online<small>在线 @stat.OnlineRate%</small></div>
+            <div class="wsy-overview-label">在线设备</div>
+        </div>
+    </a>
+
+    <a class="wsy-overview-item is-link" href="/Device/Index?OnlineStatus=0">
+        <div class="wsy-overview-icon red"><i class="bi bi-wifi-off"></i></div>
+        <div class="wsy-overview-meta">
+            <div class="wsy-overview-value">@stat.Offline<small>台</small></div>
+            <div class="wsy-overview-label">离线设备</div>
+        </div>
+    </a>
+
+    <a class="wsy-overview-item is-link" href="/Device/Index?PendingOnly=true">
+        <div class="wsy-overview-icon amber"><i class="bi bi-arrow-down-square"></i></div>
+        <div class="wsy-overview-meta">
+            <div class="wsy-overview-value">@stat.Pending<small>台</small></div>
+            <div class="wsy-overview-label">待下发到屏</div>
+        </div>
+    </a>
+
+    <a class="wsy-overview-item is-link" href="/Device/Index?Status=0">
+        <div class="wsy-overview-icon gray"><i class="bi bi-pause-circle"></i></div>
+        <div class="wsy-overview-meta">
+            <div class="wsy-overview-value">@stat.Disabled<small>台</small></div>
+            <div class="wsy-overview-label">已停用</div>
+        </div>
+    </a>
+</div>
+
+@* ============ 筛选 ============ *@
+<div class="wsy-card">
+    <div class="wsy-card-body">
+        <form method="get" action="/Device/Index" class="wsy-filter">
+            <div style="flex:1 1 220px;">
+                <label class="form-label">关键字</label>
+                <input type="text" class="form-control form-control-sm" name="Keyword"
+                       placeholder="编号 / 名称 / 安装位置" value="@query.Keyword" />
+            </div>
+            <div style="flex:0 0 148px;">
+                <label class="form-label">区域</label>
+                <select class="form-select form-select-sm" name="AreaId">
+                    <option value="">全部区域</option>
+                    @foreach (var area in areas)
+                    {
+                        <option value="@area.Id" @(query.AreaId == area.Id ? "selected" : "")>@area.AreaName</option>
+                    }
+                </select>
+            </div>
+            <div style="flex:0 0 118px;">
+                <label class="form-label">启用状态</label>
+                <select class="form-select form-select-sm" name="Status">
+                    <option value="">全部</option>
+                    <option value="1" @(query.Status == 1 ? "selected" : "")>启用</option>
+                    <option value="0" @(query.Status == 0 ? "selected" : "")>停用</option>
+                </select>
+            </div>
+            <div style="flex:0 0 118px;">
+                <label class="form-label">在线状态</label>
+                <select class="form-select form-select-sm" name="OnlineStatus">
+                    <option value="">全部</option>
+                    <option value="1" @(query.OnlineStatus == 1 ? "selected" : "")>在线</option>
+                    <option value="0" @(query.OnlineStatus == 0 ? "selected" : "")>离线</option>
+                </select>
+            </div>
+
+            @* 胶囊开关：勾选态由 CSS 的 .is-on 控制，JS 只切类名 *@
+            <label class="wsy-chipswitch @(query.PendingOnly ? "is-on" : "")" id="pendingChip" style="margin-bottom:1px;">
+                <input type="checkbox" name="PendingOnly" value="true" @(query.PendingOnly ? "checked" : "") />
+                <i class="bi bi-arrow-down-square"></i>
+                <span>只看待下发</span>
+            </label>
+
+            <div style="flex:0 0 auto; margin-left:auto;">
+                <button class="btn btn-sm btn-primary" type="submit"><i class="bi bi-search me-1"></i>查询</button>
+                @if (hasFilter)
+                {
+                    <a class="btn btn-sm btn-outline-secondary" href="/Device/Index">重置</a>
+                }
+            </div>
+        </form>
+    </div>
+</div>
+
+@* ============ 设备台账 ============ *@
+<div class="wsy-card">
+    <div class="wsy-card-head">
+        <h3 class="wsy-card-title">
+            <i class="bi bi-list-ul"></i>设备台账
+            <span class="wsy-th-note">超过 max(@offlineMinutes 分钟, 采集间隔×2) 无数据判离线</span>
+        </h3>
+        <div class="d-flex gap-2 align-items-center">
+            @if (canWrite)
+            {
+                <a class="btn btn-sm btn-outline-secondary" href="/Device/Areas"><i class="bi bi-diagram-3 me-1"></i>区域</a>
+                <a class="btn btn-sm btn-outline-secondary" href="/Device/Batch"><i class="bi bi-plus-square-dotted me-1"></i>批量新增</a>
+                <a class="btn btn-sm btn-primary" href="/Device/Create"><i class="bi bi-plus-lg me-1"></i>新增设备</a>
+            }
+        </div>
+    </div>
+
+    <div class="wsy-card-body p-0">
+        @* 「读一次」的结果显示在这里，不再用一闪而过的 toast *@
+        <div style="padding:12px 16px 0;">
+            <div class="wsy-result" id="pollResult">
+                <i class="bi bi-info-circle-fill"></i>
+                <div>
+                    <div id="pollResultText"></div>
+                    <div style="margin-top:5px;">
+                        <a href="javascript:void(0);" id="pollResultReload" style="font-size:12px;">刷新列表</a>
+                        <a href="javascript:void(0);" id="pollResultClose" style="font-size:12px;margin-left:12px;color:var(--wsy-muted);">关闭</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        @* 勾选后浮出的批量操作条 *@
+        <div style="padding:0 16px;">
+            <div class="wsy-bulkbar" id="bulkbar">
+                <span>已选 <span class="wsy-bulkbar-count" id="bulkCount">0</span> 台</span>
+                <div class="wsy-bulkbar-actions">
+                    @if (canWrite)
+                    {
+                        <button type="button" class="btn btn-sm btn-primary" id="bulkPush">
+                            <i class="bi bi-send me-1"></i>批量下发
+                        </button>
+                        <button type="button" class="btn btn-sm btn-outline-secondary" id="bulkEnable">批量启用</button>
+                        <button type="button" class="btn btn-sm btn-outline-secondary" id="bulkDisable">批量停用</button>
+                    }
+                    <button type="button" class="wsy-link-btn" id="bulkClear">取消选择</button>
+                </div>
+            </div>
+        </div>
+
+        @if (data.Items.Count == 0)
+        {
+            <div class="wsy-empty">
+                <i class="bi bi-inbox"></i>
+                @if (hasFilter)
+                {
+                    <span>没有符合筛选条件的设备，<a href="/Device/Index">清除筛选</a></span>
+                }
+                else
+                {
+                    <span>还没有设备。可以「单台新增」，也可以「批量新增」按编号段一次建几十台。</span>
+                }
+            </div>
+        }
+        else
+        {
+            <div style="overflow:auto;">
+                <table class="wsy-table wsy-ledger">
+                    <thead>
+                        <tr>
+                            @if (canWrite)
+                            {
+                                <th style="width:38px;">
+                                    <input type="checkbox" id="checkAll" title="全选本页" />
+                                </th>
+                            }
+                            <th class="col-device">设备</th>
+                            <th style="width:90px;">区域</th>
+                            <th style="width:212px;">当前读数</th>
+                            <th style="width:170px;">限值 / 补偿</th>
+                            <th style="width:106px;">状态</th>
+                            <th style="width:94px;">操作</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var item in data.Items)
+                        {
+                            <tr data-id="@item.Id" data-no="@item.DeviceNo" data-name="@item.DeviceName"
+                                class="@(item.OnlineStatus == 1 ? "" : "is-offline")">
+                                @if (canWrite)
+                                {
+                                    <td>
+                                        <input type="checkbox" class="row-check" value="@item.Id" />
+                                    </td>
+                                }
+                                <td>
+                                    <div class="wsy-ledger-name">
+                                        <span class="wsy-ledger-no">@item.DeviceNo</span>
+                                        <span>@item.DeviceName</span>
+                                        @if (item.ParamsDirty == 1)
+                                        {
+                                            <span class="wsy-tag amber" title="档案里的上下限/补偿改过，还没成功写到屏上">待下发</span>
+                                        }
+                                        @if (item.Status != 1)
+                                        {
+                                            <span class="wsy-tag gray">停用</span>
+                                        }
+                                    </div>
+                                    <div class="wsy-ledger-addr">
+                                        @(string.IsNullOrEmpty(item.InstallAddress) ? "未填安装位置" : item.InstallAddress)
+                                    </div>
+                                </td>
+                                <td style="font-size:12.5px;color:var(--wsy-text-soft);">@item.AreaName</td>
+                                <td>
+                                    @if (item.TempValue.HasValue || item.HumiValue.HasValue)
+                                    {
+                                        <div class="wsy-reading-block">
+                                            <div class="wsy-rb">
+                                                <div class="wsy-rb-label">温度</div>
+                                                <div class="wsy-rb-value">
+                                                    <span data-role="temp">@(item.TempValue.HasValue ? item.TempValue.Value.ToString("0.0") : "--")</span><i>℃</i>
+                                                </div>
+                                            </div>
+                                            <div class="wsy-rb">
+                                                <div class="wsy-rb-label">湿度</div>
+                                                <div class="wsy-rb-value">
+                                                    <span data-role="humi">@(item.HumiValue.HasValue ? item.HumiValue.Value.ToString("0.0") : "--")</span><i>%RH</i>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <div class="wsy-rb-time" data-role="ctime">
+                                            @(item.CollectTime.HasValue ? item.CollectTime.Value.ToString("MM-dd HH:mm:ss") : "—")
+                                        </div>
+                                    }
+                                    else
+                                    {
+                                        <span class="wsy-rb-empty">还没有采集到数据</span>
+                                    }
+                                </td>
+                                <td>
+                                    <div class="wsy-limit-line">@item.RangeText</div>
+                                    <div class="wsy-limit-sub" title="温度补偿 / 湿度补偿">
+                                        补偿 @item.TempOffset.ToString("0.0") / @item.HumiOffset.ToString("0.0")
+                                    </div>
+                                </td>
+                                <td>
+                                    <div class="wsy-online-cell">
+                                        @if (item.OnlineStatus == 1)
+                                        {
+                                            <span class="wsy-tag green"><span class="wsy-dot online"></span>在线</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="wsy-tag gray"><span class="wsy-dot offline"></span>离线</span>
+                                        }
+                                        <span class="wsy-online-time">
+                                            @(item.LastOnlineTime.HasValue ? item.LastOnlineTime.Value.ToString("MM-dd HH:mm") : "从未上报")
+                                        </span>
+                                    </div>
+                                </td>
+                                <td>
+                                    @if (canWrite)
+                                    {
+                                        <div class="wsy-row-actions">
+                                            <a class="wsy-act" href="/Device/Edit/@item.Id">编辑</a>
+                                            <button type="button" class="wsy-act icon-only js-row-menu"
+                                                    data-id="@item.Id"
+                                                    data-no="@item.DeviceNo"
+                                                    data-name="@item.DeviceName"
+                                                    data-params="温度 @(item.TempDown.HasValue ? item.TempDown.Value.ToString("0.#") : "-")~@(item.TempUp.HasValue ? item.TempUp.Value.ToString("0.#") : "-") 补偿 @item.TempOffset.ToString("0.#")；湿度 @(item.HumiDown.HasValue ? item.HumiDown.Value.ToString("0.#") : "-")~@(item.HumiUp.HasValue ? item.HumiUp.Value.ToString("0.#") : "-") 补偿 @item.HumiOffset.ToString("0.#")"
+                                                    title="更多操作"><i class="bi bi-three-dots-vertical"></i></button>
+                                        </div>
+                                    }
+                                    else
+                                    {
+                                        <a class="wsy-act" href="/Command/Index?deviceId=@item.Id">记录</a>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="wsy-pager">
+                <span>第 @data.PageIndex / @(data.PageCount == 0 ? 1 : data.PageCount) 页，共 @data.Total 台</span>
+                <div class="wsy-pager-btns">
+                    <a class="btn btn-sm btn-outline-secondary @(data.PageIndex <= 1 ? "disabled" : "")" href="@(baseUrl)&PageIndex=@(data.PageIndex - 1)">上一页</a>
+                    @{
+                        int startPage = Math.Max(1, data.PageIndex - 2);
+                        int endPage = Math.Min(Math.Max(data.PageCount, 1), startPage + 4);
+                        for (int i = startPage; i <= endPage; i++)
+                        {
+                            <a class="btn btn-sm @(i == data.PageIndex ? "btn-primary" : "btn-outline-secondary")" href="@(baseUrl)&PageIndex=@i">@i</a>
+                        }
+                    }
+                    <a class="btn btn-sm btn-outline-secondary @(data.PageIndex >= data.PageCount ? "disabled" : "")" href="@(baseUrl)&PageIndex=@(data.PageIndex + 1)">下一页</a>
+                </div>
+            </div>
+        }
+    </div>
+</div>
+
+@* 行操作菜单：挂在 body 上，避免被表格滚动容器裁掉 *@
+<div class="wsy-menu" id="rowMenu">
+    <button type="button" data-act="push"><i class="bi bi-send me-1"></i>下发到屏</button>
+    <button type="button" data-act="poll"><i class="bi bi-arrow-repeat me-1"></i>读一次</button>
+    <button type="button" data-act="records"><i class="bi bi-clock-history me-1"></i>下发记录</button>
+    <div class="wsy-menu-sep"></div>
+    <button type="button" class="danger" data-act="delete"><i class="bi bi-trash me-1"></i>删除设备</button>
+</div>
+
+@section scripts {
+    <script>
+        (function () {
+            var canWrite = @(canWrite ? "true" : "false");
+
+            /* ==================== 筛选胶囊开关 ==================== */
+
+            var pendingChip = document.getElementById('pendingChip');
+            pendingChip.addEventListener('change', function () {
+                var on = pendingChip.querySelector('input').checked;
+                pendingChip.classList.toggle('is-on', on);
+            });
+
+            /* ==================== 行操作菜单 ==================== */
+
+            var rowMenu = document.getElementById('rowMenu');
+            var activeBtn = null;
+            var activeRow = null;   // { id, no, name, params }
+
+            function closeMenu() {
+                rowMenu.classList.remove('show');
+                activeBtn = null;
+            }
+
+            function openMenu(btn) {
+                var rect = btn.getBoundingClientRect();
+                rowMenu.classList.add('show');
+
+                // 先显示再量尺寸，才知道往左/往上够不够位置
+                var mw = rowMenu.offsetWidth;
+                var mh = rowMenu.offsetHeight;
+                var left = rect.right - mw;
+                var top = rect.bottom + 4;
+
+                if (left < 8) left = 8;
+                if (top + mh > window.innerHeight - 8) top = rect.top - mh - 4;
+                if (top < 8) top = 8;
+
+                rowMenu.style.left = left + 'px';
+                rowMenu.style.top = top + 'px';
+
+                activeBtn = btn;
+                activeRow = {
+                    id: btn.getAttribute('data-id'),
+                    no: btn.getAttribute('data-no'),
+                    name: btn.getAttribute('data-name'),
+                    params: btn.getAttribute('data-params') || ''
+                };
+            }
+
+            document.querySelectorAll('.js-row-menu').forEach(function (btn) {
+                btn.addEventListener('click', function (ev) {
+                    ev.stopPropagation();
+                    var isOpen = activeBtn === btn && rowMenu.classList.contains('show');
+                    closeMenu();
+                    if (!isOpen) openMenu(btn);
+                });
+            });
+
+            document.addEventListener('click', function () { closeMenu(); });
+            window.addEventListener('resize', closeMenu);
+            window.addEventListener('scroll', closeMenu, true);
+            rowMenu.addEventListener('click', function (ev) { ev.stopPropagation(); });
+
+            /* ==================== 读一次的结果条 ==================== */
+
+            var resultBox = document.getElementById('pollResult');
+            var resultText = document.getElementById('pollResultText');
+
+            function showResult(ok, text) {
+                resultText.textContent = text;
+                resultBox.className = 'wsy-result show ' + (ok ? 'ok' : 'err');
+                resultBox.querySelector('i').className = ok ? 'bi bi-check-circle-fill' : 'bi bi-exclamation-triangle-fill';
+                resultBox.scrollIntoView({ block: 'nearest' });
+            }
+
+            document.getElementById('pollResultClose').addEventListener('click', function () {
+                resultBox.classList.remove('show', 'ok', 'err');
+            });
+            document.getElementById('pollResultReload').addEventListener('click', function () {
+                window.location.reload();
+            });
+
+            /* 读一次读到的值就地写回这一行，避免"页面显示 60.2、结果说 60.0" */
+            function applyReading(id, data) {
+                if (!data || data.temp === null || data.temp === undefined) return false;
+
+                var tr = document.querySelector('tr[data-id="' + id + '"]');
+                if (!tr) return false;
+
+                var tempEl = tr.querySelector('[data-role="temp"]');
+                var humiEl = tr.querySelector('[data-role="humi"]');
+                var timeEl = tr.querySelector('[data-role="ctime"]');
+
+                // 原来这一行没有读数（结构里没有这一块），只能整页刷新
+                if (!tempEl || !humiEl) return false;
+
+                tempEl.textContent = Number(data.temp).toFixed(1);
+                if (data.humi !== null && data.humi !== undefined) {
+                    humiEl.textContent = Number(data.humi).toFixed(1);
+                }
+                if (timeEl && data.collectTime) {
+                    timeEl.textContent = data.collectTime.substring(5, 19);
+                }
+                return true;
+            }
+
+            /* ==================== 行操作分发 ==================== */
+
+            rowMenu.addEventListener('click', function (ev) {
+                var btn = ev.target.closest ? ev.target.closest('button[data-act]') : null;
+                if (!btn || !activeRow) return;
+
+                var act = btn.getAttribute('data-act');
+
+                if (act === 'push') {
+                    var name = activeRow.name, params = activeRow.params, id = activeRow.id;
+                    closeMenu();
+                    wsy.confirm('把下面这组参数写到「' + name + '」的屏上？\n\n' + params +
+                                '\n\n会写入 2~7 号寄存器并读回校验。', function () {
+                        wsy.post('/Device/PushToDevice', { id: id }).then(function (res) {
+                            if (res.code === 0) { wsy.ok(res.message); setTimeout(function () { location.reload(); }, 1200); }
+                            else { wsy.error(res.message); }
+                        });
+                    });
+                    return;
+                }
+
+                if (act === 'poll') {
+                    var pollId = activeRow.id, pollName = activeRow.name;
+                    closeMenu();
+                    showResult(true, '正在读取「' + pollName + '」…');
+                    wsy.post('/Device/PollOnce', { id: pollId }).then(function (res) {
+                        showResult(res.code === 0, '「' + pollName + '」' + res.message);
+                        if (res.code === 0 && !applyReading(pollId, res.data)) {
+                            // 拿不到可更新的单元格就退化成整页刷新，保证页面上不会留着旧值
+                            setTimeout(function () { window.location.reload(); }, 600);
+                        }
+                    }).catch(function (err) {
+                        showResult(false, '「' + pollName + '」读取失败：' + (err.message || '网络异常'));
+                    });
+                    return;
+                }
+
+                if (act === 'records') {
+                    var recId = activeRow.id;
+                    closeMenu();
+                    window.location.href = '/Command/Index?deviceId=' + recId;
+                    return;
+                }
+
+                if (act === 'delete') {
+                    var delId = activeRow.id, delName = activeRow.name;
+                    closeMenu();
+                    wsy.confirm('确定删除设备「' + delName + '」吗？\n历史数据会保留，设备档案与实时值将被删除。', function () {
+                        wsy.post('/Device/Delete', { id: delId }).then(function (res) {
+                            if (res.code === 0) { wsy.ok(res.message); setTimeout(function () { location.reload(); }, 800); }
+                            else { wsy.error(res.message); }
+                        });
+                    });
+                }
+            });
+
+            /* ==================== 勾选与批量操作 ==================== */
+
+            var checkAll = document.getElementById('checkAll');
+            var rowChecks = Array.prototype.slice.call(document.querySelectorAll('.row-check'));
+            var bulkbar = document.getElementById('bulkbar');
+            var bulkCount = document.getElementById('bulkCount');
+
+            function selectedIds() {
+                return rowChecks.filter(function (c) { return c.checked; })
+                                .map(function (c) { return c.value; });
+            }
+
+            function syncBulk() {
+                var ids = selectedIds();
+                bulkCount.textContent = ids.length;
+                bulkbar.classList.toggle('show', ids.length > 0);
+                if (checkAll) {
+                    checkAll.checked = rowChecks.length > 0 && ids.length === rowChecks.length;
+                    checkAll.indeterminate = ids.length > 0 && ids.length < rowChecks.length;
+                }
+            }
+
+            if (checkAll) {
+                checkAll.addEventListener('change', function () {
+                    rowChecks.forEach(function (c) { c.checked = checkAll.checked; });
+                    syncBulk();
+                });
+            }
+            rowChecks.forEach(function (c) { c.addEventListener('change', syncBulk); });
+
+            var bulkClear = document.getElementById('bulkClear');
+            if (bulkClear) {
+                bulkClear.addEventListener('click', function () {
+                    rowChecks.forEach(function (c) { c.checked = false; });
+                    syncBulk();
+                });
+            }
+
+            var bulkPush = document.getElementById('bulkPush');
+            if (bulkPush) {
+                bulkPush.addEventListener('click', function () {
+                    var ids = selectedIds();
+                    if (ids.length === 0) return;
+
+                    wsy.confirm('把选中的 ' + ids.length + ' 台的上下限/补偿加入下发队列？\n\n' +
+                                '后台每 5 秒推送一批（不逐台直连，避免把串口服务器的连接占满），' +
+                                '结果到「下发记录」里看。', function () {
+                        wsy.post('/Device/BatchPush', { ids: ids }).then(function (res) {
+                            if (res.code === 0) { wsy.ok(res.message); setTimeout(function () { location.reload(); }, 1500); }
+                            else { wsy.error(res.message); }
+                        });
+                    });
+                });
+            }
+
+            function bulkStatus(status, label) {
+                var ids = selectedIds();
+                if (ids.length === 0) return;
+
+                wsy.confirm('确定' + label + '选中的 ' + ids.length + ' 台设备吗？' +
+                            (status === 0 ? '\n\n停用后不再参与轮询，队列里还没发出的指令会一并作废。' : ''), function () {
+                    wsy.post('/Device/BatchSetStatus', { ids: ids, status: status }).then(function (res) {
+                        if (res.code === 0) { wsy.ok(res.message); setTimeout(function () { location.reload(); }, 1000); }
+                        else { wsy.error(res.message); }
+                    });
+                });
+            }
+
+            var bulkEnable = document.getElementById('bulkEnable');
+            if (bulkEnable) bulkEnable.addEventListener('click', function () { bulkStatus(1, '启用'); });
+
+            var bulkDisable = document.getElementById('bulkDisable');
+            if (bulkDisable) bulkDisable.addEventListener('click', function () { bulkStatus(0, '停用'); });
+
+            syncBulk();
+        })();
+    </script>
+}

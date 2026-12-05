@@ -1,0 +1,399 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "温湿度屏在线监控平台 · 设备接口",
+    "version": "1.0.0",
+    "description": "给现场固件/网关/工控机用的 HTTP 接口。全部为匿名接口，依赖内网隔离，不要直接暴露到公网。\n\n**下发是独立动作**：设备列表/编辑页的「下发到屏」才写设备，保存只改平台档案。\n两条下发通道：① 平台直连（设备是 Modbus TCP 从站，写寄存器并读回校验）；② 设备上报时顺路取件（`POST /BoxData?fmt=json` 的响应体带回指令，或 `GET /api/Command/Cmd` 单独取），执行完 `POST /api/Command/Ack`。\n\n**上报**：`POST /BoxData` 默认返回纯文本 `0x00` / `0xFF`；带 `?fmt=json` 时返回 JSON 并捎带指令。"
+  },
+  "servers": [
+    {
+      "url": "/",
+      "description": "当前站点（相对路径，换 IP/端口都不用改文档）"
+    }
+  ],
+  "tags": [
+    {
+      "name": "上报",
+      "description": "设备/网关把温湿度数据送上来"
+    },
+    {
+      "name": "下发（备用）",
+      "description": "预留的网关取指令通道，当前现场用平台直连，不需要调用"
+    },
+    {
+      "name": "自检",
+      "description": "确认服务是否活着"
+    }
+  ],
+  "paths": {
+    "/BoxData": {
+      "post": {
+        "tags": [
+          "上报"
+        ],
+        "summary": "上报温湿度数据",
+        "description": "请求体是 JSON **数组**（也兼容单个对象、`{\"data\":[...]}`）。一次可以带多台设备，服务端按 BN 分组。\n\n返回值是**纯文本**：`0x00` 表示处理完成（个别数据被忽略也算成功），`0xFF` 表示失败。判断成功请看响应文本里是否含 `0x00`，不要只看 HTTP 200。\n\n超过采集间隔才写历史，实时值每次都更新。",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/SensorItem"
+                }
+              },
+              "example": [
+                {
+                  "BN": "1",
+                  "DT": "3",
+                  "V": 25.3
+                },
+                {
+                  "BN": "1",
+                  "DT": "4",
+                  "V": 53.3
+                },
+                {
+                  "BN": "2",
+                  "DT": "3",
+                  "V": 26.0
+                },
+                {
+                  "BN": "2",
+                  "DT": "4",
+                  "V": 48.1
+                }
+              ]
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "处理完成（可能有部分数据被忽略）",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string",
+                  "example": "0x00"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "服务端故障（数据库不可用等），设备应缓存后重试",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string",
+                  "example": "0xFF"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "上报"
+        ],
+        "summary": "接口说明（浏览器直接打开时）",
+        "description": "用浏览器打开这个地址会返回一段说明文字，方便确认接口存在；真正收数必须用 POST。",
+        "responses": {
+          "405": {
+            "description": "方法不允许，返回说明文字",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/Command/Cmd": {
+      "get": {
+        "tags": [
+          "下发（设备取件）"
+        ],
+        "summary": "取一条待下发指令",
+        "description": "取走即标记「已取走」，同一条不会重复给第二次。设备上报时若带了 `?fmt=json`，响应体里已经捎带指令，可以不调这个接口；只上报不回读响应体的模块才需要单独来取。没有待执行指令时只返回 `success:true`。",
+        "parameters": [
+          {
+            "name": "bn",
+            "in": "query",
+            "required": true,
+            "description": "设备编号（= 上报报文里的 BN）",
+            "schema": {
+              "type": "string"
+            },
+            "example": "1"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "有指令时附带 i/t/v/x",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "i": {
+                      "type": "integer",
+                      "description": "指令 Id，回执时带回",
+                      "example": 12
+                    },
+                    "t": {
+                      "type": "string",
+                      "description": "类型：p = 参数（上下限+补偿）",
+                      "example": "p"
+                    },
+                    "v": {
+                      "type": "string",
+                      "description": "按寄存器 2~7 升序、竖线分隔：温上限|温下限|温补偿|湿上限|湿下限|湿补偿；空段表示该项不改",
+                      "example": "60|0|0|90|0|0"
+                    },
+                    "x": {
+                      "type": "integer",
+                      "description": "有效秒数",
+                      "example": 300
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/Command/Ack": {
+      "post": {
+        "tags": [
+          "下发（设备取件）"
+        ],
+        "summary": "回执执行结果",
+        "description": "表单编码提交（`application/x-www-form-urlencoded`）。失败也必须回执并写明原因，否则「下发记录」里看不出卡在哪。",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "id",
+                  "success"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "integer",
+                    "description": "指令 Id",
+                    "example": 12
+                  },
+                  "success": {
+                    "type": "boolean",
+                    "description": "是否执行成功",
+                    "example": true
+                  },
+                  "message": {
+                    "type": "string",
+                    "description": "失败原因或备注",
+                    "example": "ok"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "回执结果",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/Ping": {
+      "get": {
+        "tags": [
+          "自检"
+        ],
+        "summary": "服务自检",
+        "description": "浏览器打开能看到 `status: running` 就说明站点活着、数据库连接也正常。",
+        "responses": {
+          "200": {
+            "description": "运行状态",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "example": 0
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "操作成功"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "status": {
+                          "type": "string",
+                          "example": "running"
+                        },
+                        "serverTime": {
+                          "type": "string",
+                          "example": "2026-11-24 16:20:00"
+                        },
+                        "version": {
+                          "type": "string",
+                          "example": "1.0"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "SensorItem": {
+        "type": "object",
+        "required": [
+          "BN",
+          "DT",
+          "V"
+        ],
+        "properties": {
+          "BN": {
+            "type": "string",
+            "description": "设备编号，对应平台设备管理里的编号",
+            "example": "1"
+          },
+          "DT": {
+            "type": "string",
+            "description": "指标：3 温度、4 湿度（也认 temp / humi 与 1 / 2）",
+            "example": "3"
+          },
+          "V": {
+            "type": "number",
+            "description": "数值，1 位小数；负温度直接写负号",
+            "example": 25.3
+          },
+          "T": {
+            "type": "string",
+            "description": "采集时间，可选。不传用服务器收到的时间",
+            "example": "2026-11-24 15:30:00"
+          }
+        }
+      },
+      "CommandDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "description": "指令 Id，回执时用"
+          },
+          "deviceNo": {
+            "type": "string"
+          },
+          "cmdType": {
+            "type": "integer",
+            "description": "1 阈值/补偿，3 采集间隔"
+          },
+          "protocol": {
+            "type": "integer",
+            "description": "1 AA55 私有帧，2 Modbus TCP"
+          },
+          "ip": {
+            "type": "string",
+            "description": "设备 IP（可能为空，需按现场配置连）"
+          },
+          "port": {
+            "type": "integer",
+            "description": "设备端口，LED 屏默认 8000"
+          },
+          "slaveId": {
+            "type": "integer",
+            "description": "Modbus 从站地址"
+          },
+          "frame": {
+            "type": "string",
+            "description": "AA55 协议：26 字节帧的十六进制；Modbus 协议为空"
+          },
+          "writes": {
+            "type": "array",
+            "description": "Modbus 协议：有序寄存器写列表（第一条是 29 号写保护 0xAA55）",
+            "items": {
+              "$ref": "#/components/schemas/RegisterWrite"
+            }
+          },
+          "text": {
+            "type": "string",
+            "description": "参数摘要，便于日志排查"
+          },
+          "payload": {
+            "type": "string",
+            "description": "原始 JSON 载荷"
+          },
+          "createTime": {
+            "type": "string"
+          }
+        }
+      },
+      "RegisterWrite": {
+        "type": "object",
+        "properties": {
+          "addr": {
+            "type": "integer",
+            "description": "寄存器地址",
+            "example": 0
+          },
+          "value": {
+            "type": "integer",
+            "description": "值（0.1 单位，有符号 int16）",
+            "example": 300
+          },
+          "name": {
+            "type": "string",
+            "description": "寄存器含义",
+            "example": "温度上限(0.1℃)"
+          }
+        }
+      },
+      "ApiResult": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "description": "0 成功，非 0 失败"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "description": "业务数据"
+          }
+        }
+      }
+    }
+  }
+}

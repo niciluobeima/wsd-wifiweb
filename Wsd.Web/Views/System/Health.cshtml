@@ -1,0 +1,39 @@
+@{
+    ViewBag.Title = "运行自检";
+    var items = ViewBag.Items as List<KeyValuePair<string, string>> ?? new List<KeyValuePair<string, string>>();
+    bool dbOk = items.Count > 0 && items.Exists(i => i.Key == "数据库连接" && i.Value == "正常");
+}
+
+<div class="wsy-card">
+    <div class="wsy-card-head">
+        <h3 class="wsy-card-title"><i class="bi bi-heart-pulse"></i>系统运行自检</h3>
+        <span class="wsy-tag @(dbOk ? "green" : "red")">@(dbOk ? "数据库连接正常" : "数据库连接异常")</span>
+    </div>
+    <div class="wsy-card-body p-0">
+        <table class="wsy-table">
+            <tbody>
+                @foreach (var item in items)
+                {
+                    <tr>
+                        <td style="width:220px;color:var(--wsy-muted);">@item.Key</td>
+                        <td>@item.Value</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="wsy-card">
+    <div class="wsy-card-head">
+        <h3 class="wsy-card-title"><i class="bi bi-tools"></i>部署后自查清单</h3>
+    </div>
+    <div class="wsy-card-body" style="font-size:13px;line-height:2;color:var(--wsy-muted);">
+        <div>1. 上面「数据库连接」显示正常，且设备数量与你录入的一致。</div>
+        <div>2. 浏览器打开 <code>/api/Ping</code> 能看到 <code>"status":"running"</code>。</div>
+        <div>3. 用一台电脑模拟上报：<code>POST /BoxData</code> 返回 <code>0x00</code>，实时监控页数值变化。</div>
+        <div>4. 在「设备管理」里改一次温度上限，到「下发记录」应看到一条「待下发」指令。</div>
+        <div>5. 现场网关启动后，该指令会变成「成功」；若一直待下发，检查网关是否在运行。</div>
+        <div>6. 历史数据页选一台设备 + 今天的日期，能查出数据并能导出 Excel。</div>
+    </div>
+</div>

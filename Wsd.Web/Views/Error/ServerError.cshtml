@@ -1,0 +1,30 @@
+@{
+    Layout = null;
+    ViewBag.Title = "服务器错误";
+}
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8" />
+    <title>服务器错误</title>
+    <link href="~/Content/lib/bootstrap.min.css" rel="stylesheet" />
+    <link href="~/Content/lib/icons/bootstrap-icons.min.css" rel="stylesheet" />
+    <link href="~/Content/css/site.css" rel="stylesheet" />
+</head>
+<body>
+    <div class="wsy-login-page">
+        <div class="wsy-login-box" style="text-align:center;">
+            <div style="font-size:44px;color:#dc2626;"><i class="bi bi-exclamation-octagon"></i></div>
+            <h1 style="font-size:20px;margin:16px 0 8px;">页面出错了</h1>
+            <p style="font-size:13px;color:var(--wsy-muted);line-height:1.9;">
+                服务器处理请求时发生异常，详细信息已写入日志：<br />
+                <code>App_Data\logs\当天日期.log</code>
+            </p>
+            <div style="margin-top:18px;display:flex;gap:10px;justify-content:center;">
+                <a class="btn btn-primary" href="/Home/Index">回到首页</a>
+                <a class="btn btn-outline-secondary" href="javascript:history.back()">返回上一页</a>
+            </div>
+        </div>
+    </div>
+</body>
+</html>

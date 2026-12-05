@@ -1,0 +1,169 @@
+@using Wsd.Common.DtoModel
+@using Wsd.Common.Result
+@{
+    ViewBag.Title = "历史数据";
+    var query = ViewBag.Query as HistoryQuery ?? new HistoryQuery();
+    var devices = ViewBag.Devices as List<KeyValuePair<int, string>> ?? new List<KeyValuePair<int, string>>();
+    var data = ViewBag.Data as PagedResult<HistoryRow> ?? new PagedResult<HistoryRow>();
+    long totalRows = ViewBag.TotalRows == null ? 0 : (long)ViewBag.TotalRows;
+    DateTime? earliest = ViewBag.EarliestTime as DateTime?;
+    var selectedIds = query.DeviceIds ?? new List<int>();
+
+    // 选定单台设备时不显示设备列：wsyweb 的历史页就是这样——第一列直接是采集时间。
+    // 选「全部设备」时多台混排，才把编号和名称带出来，否则分不清是谁的数据。
+    bool singleDevice = selectedIds.Count == 1;
+    string chosenName = "";
+    if (singleDevice)
+    {
+        var hit = devices.FirstOrDefault(d => d.Key == selectedIds[0]);
+        chosenName = hit.Value;
+    }
+
+    string timeFrom = query.DateFrom.HasValue ? query.DateFrom.Value.ToString("yyyy-MM-ddTHH:mm") : "";
+    string timeTo = query.DateTo.HasValue ? query.DateTo.Value.ToString("yyyy-MM-ddTHH:mm") : "";
+
+    // 分页链接带上当前全部条件
+    var baseQuery = new System.Text.StringBuilder("/History/Index?1=1");
+    baseQuery.Append("&DateFrom=" + (query.DateFrom.HasValue ? query.DateFrom.Value.ToString("yyyy-MM-ddTHH:mm") : ""));
+    baseQuery.Append("&DateTo=" + (query.DateTo.HasValue ? query.DateTo.Value.ToString("yyyy-MM-ddTHH:mm") : ""));
+    foreach (var id in selectedIds)
+    {
+        baseQuery.Append("&DeviceIds=" + id);
+    }
+    string baseUrl = baseQuery.ToString();
+}
+
+<div class="wsy-card">
+    <div class="wsy-card-body">
+        <form method="get" action="/History/Index" class="wsy-filter">
+            <div style="flex:0 0 250px;">
+                <label class="form-label">设备</label>
+                <select class="form-select form-select-sm" name="DeviceIds" id="filterDevice">
+                    <option value="">全部设备</option>
+                    @foreach (var device in devices)
+                    {
+                        <option value="@device.Key" @(selectedIds.Contains(device.Key) ? "selected" : "")>@device.Value</option>
+                    }
+                </select>
+            </div>
+            <div>
+                <label class="form-label">开始时间</label>
+                <input type="datetime-local" class="form-control form-control-sm" name="DateFrom" value="@timeFrom" />
+            </div>
+            <div>
+                <label class="form-label">结束时间</label>
+                <input type="datetime-local" class="form-control form-control-sm" name="DateTo" value="@timeTo" />
+            </div>
+            <div>
+                <button class="btn btn-sm btn-primary" type="submit"><i class="bi bi-search me-1"></i>查询</button>
+                <button class="btn btn-sm btn-outline-success ms-1" type="button" id="btnExport">
+                    <i class="bi bi-file-earmark-excel me-1"></i>导出 Excel
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="wsy-card">
+    <div class="wsy-card-head">
+        <h3 class="wsy-card-title"><i class="bi bi-clock-history"></i>采集记录
+            @if (singleDevice)
+            {
+                <span style="font-size:13px;font-weight:400;color:var(--wsy-text-soft);margin-left:8px;">@chosenName</span>
+            }
+        </h3>
+        <div style="font-size:12px;color:var(--wsy-muted);text-align:right;line-height:1.7;">
+            <div>本次 @data.Total 条 · 库内累计 @totalRows 行</div>
+            <div>@(earliest.HasValue ? "最早数据 " + earliest.Value.ToString("yyyy-MM-dd HH:mm") : "暂无历史数据") · 永久保存</div>
+        </div>
+    </div>
+
+    <div class="wsy-card-body p-0">
+        @if (data.Items.Count == 0)
+        {
+            <div class="wsy-empty"><i class="bi bi-inbox"></i>该时间范围内没有数据，换个时间段或设备再查</div>
+        }
+        else
+        {
+            <div style="overflow:auto;">
+                <table class="wsy-table">
+                    <thead>
+                        <tr>
+                            <th style="white-space:nowrap;width:170px;">采集时间</th>
+                            @if (!singleDevice)
+                            {
+                                <th style="width:100px;text-align:center;">设备编号</th>
+                                <th>设备名称</th>
+                                <th>区域</th>
+                            }
+                            <th class="num">温度（℃）</th>
+                            <th class="num">湿度（%RH）</th>
+                            <th class="num">补偿（温 / 湿）</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var row in data.Items)
+                        {
+                            <tr>
+                                <td style="white-space:nowrap;">@row.CollectTime.ToString("yyyy-MM-dd HH:mm:ss")</td>
+                                @if (!singleDevice)
+                                {
+                                    <td style="text-align:center;"><code style="color:var(--wsy-primary);">@row.DeviceNo</code></td>
+                                    <td>@row.DeviceName</td>
+                                    <td style="color:var(--wsy-text-soft);">@row.AreaName</td>
+                                }
+                                <td class="num">@(row.TempValue.HasValue ? row.TempValue.Value.ToString("0.0") : "—")</td>
+                                <td class="num">@(row.HumiValue.HasValue ? row.HumiValue.Value.ToString("0.0") : "—")</td>
+                                <td class="num" style="color:var(--wsy-text-dim);font-size:12.5px;">
+                                    @row.TempOffset.ToString("+0.0;-0.0;0") / @row.HumiOffset.ToString("+0.0;-0.0;0")
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="wsy-pager">
+                <span>第 @data.PageIndex / @(data.PageCount == 0 ? 1 : data.PageCount) 页，共 @data.Total 条</span>
+                <div class="wsy-pager-btns">
+                    <a class="btn btn-sm btn-outline-secondary @(data.PageIndex <= 1 ? "disabled" : "")" href="@(baseUrl)&PageIndex=@(data.PageIndex - 1)">上一页</a>
+                    <a class="btn btn-sm btn-outline-secondary @(data.PageIndex >= data.PageCount ? "disabled" : "")" href="@(baseUrl)&PageIndex=@(data.PageIndex + 1)">下一页</a>
+                </div>
+            </div>
+        }
+    </div>
+</div>
+
+@section scripts {
+    <script>
+        // 换设备直接查（wsyweb 的行为）；改时间后仍按「查询」按钮
+        document.getElementById('filterDevice').addEventListener('change', function () {
+            this.form.submit();
+        });
+
+        // 导出：把当前筛选条件原样带过去，保证导出的就是页面上看到的范围
+        document.getElementById('btnExport').addEventListener('click', function () {
+            var form = document.querySelector('form[action="/History/Index"]');
+            var params = new URLSearchParams();
+
+            var from = form.querySelector('[name="DateFrom"]').value;
+            var to = form.querySelector('[name="DateTo"]').value;
+
+            if (!from || !to) {
+                wsy.error('请先选择开始和结束时间');
+                return;
+            }
+
+            params.append('DateFrom', from.replace('T', ' '));
+            params.append('DateTo', to.replace('T', ' '));
+
+            var selected = form.querySelector('[name="DeviceIds"]').selectedOptions;
+            for (var i = 0; i < selected.length; i++) {
+                if (!selected[i].value) continue;
+                params.append('DeviceIds', selected[i].value);
+            }
+
+            window.location.href = '/History/Export?' + params.toString();
+        });
+    </script>
+}

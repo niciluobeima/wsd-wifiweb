@@ -1,0 +1,29 @@
+@{
+    Layout = null;
+    ViewBag.Title = "没有权限";
+}
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8" />
+    <title>没有权限</title>
+    <link href="~/Content/lib/bootstrap.min.css" rel="stylesheet" />
+    <link href="~/Content/lib/icons/bootstrap-icons.min.css" rel="stylesheet" />
+    <link href="~/Content/css/site.css" rel="stylesheet" />
+</head>
+<body>
+    <div class="wsy-login-page">
+        <div class="wsy-login-box" style="text-align:center;">
+            <div style="font-size:44px;color:#d97706;"><i class="bi bi-shield-lock"></i></div>
+            <h1 style="font-size:20px;margin:16px 0 8px;">没有访问权限</h1>
+            <p style="font-size:13px;color:var(--wsy-muted);line-height:1.9;">
+                当前账号没有该页面的权限。<br />
+                如需使用，请联系管理员调整角色（系统设置仅对超级管理员开放）。
+            </p>
+            <div style="margin-top:18px;">
+                <a class="btn btn-primary" href="/Home/Index">回到首页</a>
+            </div>
+        </div>
+    </div>
+</body>
+</html>

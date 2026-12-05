@@ -1,0 +1,165 @@
+@using Wsd.Common.DtoModel
+@{
+    ViewBag.Title = "实时监控";
+    var stat = ViewBag.Stat as OverviewStatView ?? new OverviewStatView();
+    var cards = ViewBag.Cards as List<DeviceRealtimeView> ?? new List<DeviceRealtimeView>();
+    int offlineMinutes = ViewBag.OfflineMinutes == null ? 15 : (int)ViewBag.OfflineMinutes;
+}
+
+<div class="wsy-stat-grid">
+    <div class="wsy-stat">
+        <div class="wsy-stat-icon blue"><i class="bi bi-cpu"></i></div>
+        <div class="wsy-stat-meta">
+            <div class="wsy-stat-value" id="statTotal">@stat.DeviceTotal</div>
+            <div class="wsy-stat-label">温湿度屏总数</div>
+        </div>
+    </div>
+    <div class="wsy-stat">
+        <div class="wsy-stat-icon green"><i class="bi bi-wifi"></i></div>
+        <div class="wsy-stat-meta">
+            <div class="wsy-stat-value">
+                <span id="statOnline">@stat.DeviceOnline</span>
+                <span style="font-size:14px;color:var(--wsy-muted);font-weight:400;"> / <span id="statRate">@stat.OnlineRate</span>%</span>
+            </div>
+            <div class="wsy-stat-label">在线设备</div>
+        </div>
+    </div>
+    <div class="wsy-stat">
+        <div class="wsy-stat-icon amber"><i class="bi bi-database-add"></i></div>
+        <div class="wsy-stat-meta">
+            <div class="wsy-stat-value" id="statDataToday">@stat.DataToday</div>
+            <div class="wsy-stat-label">今日采集</div>
+        </div>
+    </div>
+    <div class="wsy-stat">
+        <div class="wsy-stat-icon blue"><i class="bi bi-archive"></i></div>
+        <div class="wsy-stat-meta">
+            <div class="wsy-stat-value" id="statDataTotal">@stat.DataTotal.ToString("N0")</div>
+            <div class="wsy-stat-label">历史数据总量</div>
+        </div>
+    </div>
+</div>
+
+<div class="wsy-card home-realtime">
+    <div class="wsy-card-head">
+        <h3 class="wsy-card-title"><i class="bi bi-broadcast"></i>温湿度实时监控</h3>
+        <div class="d-flex align-items-center gap-2">
+            <span style="font-size:12px;color:var(--wsy-muted);">
+                每 15 秒自动刷新 · 超过 @offlineMinutes 分钟无数据判为离线
+                <span id="lastRefresh" style="margin-left:6px;"></span>
+            </span>
+            <a href="/Data/Realtime" class="btn btn-sm btn-outline-secondary">列表查看</a>
+        </div>
+    </div>
+    <div class="wsy-card-body home-grid-body">
+        <div class="wsy-device-grid" id="realtimeGrid">
+            @if (cards.Count == 0)
+            {
+                <div class="wsy-empty" style="grid-column:1/-1;">
+                    <i class="bi bi-inbox"></i>
+                    还没有设备。请先到「设备管理」新增，或让现场屏幕先上报一次数据。
+                </div>
+            }
+            else
+            {
+                foreach (var card in cards)
+                {
+                    <div class="wsy-device @(card.OnlineStatus == 1 ? "" : "offline")" data-device-id="@card.DeviceId">
+                        <div class="wsy-device-head">
+                            <div style="min-width:0;">
+                                <h4 class="wsy-device-name" title="@card.DeviceName">
+                                    <span class="wsy-dot @(card.OnlineStatus == 1 ? "online" : "offline")"></span>
+                                    <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">@card.DeviceName</span>
+                                </h4>
+                                <div class="wsy-device-sub">
+                                    <span>@card.DeviceNo</span>
+                                    @if (!string.IsNullOrEmpty(card.AreaName))
+                                    {
+                                        <span> · @card.AreaName</span>
+                                    }
+                                    <span> · <span data-role="collecttime">@card.CollectTimeText</span></span>
+                                </div>
+                            </div>
+                            <div class="d-flex align-items-center gap-1" style="flex-shrink:0;">
+                                @if (card.OnlineStatus != 1)
+                                {
+                                    <span class="wsy-tag gray">离线</span>
+                                }
+                            </div>
+                        </div>
+                        <div class="wsy-device-body">
+                            @foreach (var item in card.Items)
+                            {
+                                <div class="wsy-metric" data-metric="@item.MetricType">
+                                    <div class="wsy-metric-name">@item.TypeName</div>
+                                    <div class="wsy-metric-value">
+                                        <span data-role="value">@item.DisplayValue</span><span class="wsy-metric-unit">@item.Unit</span>
+                                    </div>
+                                    <div style="font-size:11px;color:var(--wsy-text-dim);margin-top:2px;" data-role="limit">@item.LimitText</div>
+                                </div>
+                            }
+                        </div>
+                    </div>
+                }
+            }
+        </div>
+    </div>
+</div>
+
+@section scripts {
+    <script>
+        (function () {
+            function setText(id, value) {
+                var el = document.getElementById(id);
+                if (el && value !== undefined && value !== null) { el.textContent = value; }
+            }
+
+            function updateCard(card) {
+                var el = document.querySelector('[data-device-id="' + card.deviceId + '"]');
+                if (!el) return;
+
+                el.classList.toggle('offline', card.onlineStatus !== 1);
+
+                var dot = el.querySelector('.wsy-dot');
+                if (dot) { dot.className = 'wsy-dot ' + (card.onlineStatus === 1 ? 'online' : 'offline'); }
+
+                var timeEl = el.querySelector('[data-role="collecttime"]');
+                if (timeEl) { timeEl.textContent = card.collectTimeText || '--'; }
+
+                (card.items || []).forEach(function (item) {
+                    var metric = el.querySelector('[data-metric="' + item.metricType + '"]');
+                    if (!metric) return;
+
+                    var valueEl = metric.querySelector('[data-role="value"]');
+                    if (valueEl) { valueEl.textContent = item.displayValue; }
+
+                    var limitEl = metric.querySelector('[data-role="limit"]');
+                    if (limitEl) { limitEl.textContent = item.limitText; }
+                });
+            }
+
+            function refresh() {
+                wsy.get('/Home/Feed').then(function (data) {
+                    if (!data) return;
+
+                    if (data.stat) {
+                        setText('statTotal', data.stat.deviceTotal);
+                        setText('statOnline', data.stat.deviceOnline);
+                        setText('statRate', data.stat.onlineRate);
+                        setText('statDataToday', data.stat.dataToday);
+                        setText('statDataTotal', data.stat.dataTotal);
+                    }
+
+                    (data.cards || []).forEach(updateCard);
+
+                    var stamp = document.getElementById('lastRefresh');
+                    if (stamp && data.serverTime) {
+                        stamp.textContent = '（' + data.serverTime.substring(11) + ' 更新）';
+                    }
+                });
+            }
+
+            setInterval(refresh, 15000);
+        })();
+    </script>
+}

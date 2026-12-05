@@ -1,0 +1,142 @@
+@using Wsd.Common.DtoModel
+@{
+    ViewBag.Title = "区域管理";
+    var areas = ViewBag.Areas as List<AreaView> ?? new List<AreaView>();
+}
+
+<div class="wsy-card">
+    <div class="wsy-card-head">
+        <h3 class="wsy-card-title"><i class="bi bi-diagram-3"></i>区域（车间 / 库房）</h3>
+        @if (ViewBag.CanWrite == true)
+        {
+            <button class="btn btn-sm btn-primary" id="btnAdd"><i class="bi bi-plus-lg me-1"></i>新增区域</button>
+        }
+    </div>
+    <div class="wsy-card-body p-0">
+        @if (areas.Count == 0)
+        {
+            <div class="wsy-empty"><i class="bi bi-inbox"></i>还没有区域，先建一个车间或库房</div>
+        }
+        else
+        {
+            <table class="wsy-table">
+                <thead>
+                    <tr>
+                        <th style="width:70px;">排序</th>
+                        <th>区域名称</th>
+                        <th>设备数量</th>
+                        <th>备注</th>
+                        <th style="width:120px;">操作</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var area in areas)
+                    {
+                        <tr>
+                            <td>@area.Sort</td>
+                            <td>@area.AreaName</td>
+                            <td>@area.DeviceCount 台</td>
+                            <td style="color:var(--wsy-muted);font-size:12.5px;">@area.Remark</td>
+                            <td>
+                                @if (ViewBag.CanWrite == true)
+                                {
+                                    <button class="wsy-link-btn btn-edit"
+                                            data-id="@area.Id" data-name="@area.AreaName"
+                                            data-sort="@area.Sort" data-remark="@area.Remark">编辑</button>
+                                    <button class="wsy-link-btn danger btn-del" data-id="@area.Id" data-name="@area.AreaName">删除</button>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
+    </div>
+</div>
+
+<div class="modal fade" id="areaModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="areaModalTitle">新增区域</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="areaId" value="0" />
+                <div class="mb-3">
+                    <label class="wsy-form-label">区域名称</label>
+                    <input type="text" class="form-control" id="areaName" placeholder="如 一车间 / 成品仓库" />
+                </div>
+                <div class="mb-3">
+                    <label class="wsy-form-label">排序</label>
+                    <input type="number" class="form-control" id="areaSort" value="0" />
+                    <div class="wsy-form-tip">数字小的排在前面</div>
+                </div>
+                <div>
+                    <label class="wsy-form-label">备注</label>
+                    <input type="text" class="form-control" id="areaRemark" />
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-outline-secondary" data-bs-dismiss="modal">取消</button>
+                <button class="btn btn-primary" id="btnSaveArea">保存</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section scripts {
+    <script>
+        var modal = new bootstrap.Modal(document.getElementById('areaModal'));
+
+        function openModal(id, name, sort, remark) {
+            document.getElementById('areaId').value = id;
+            document.getElementById('areaName').value = name || '';
+            document.getElementById('areaSort').value = sort || 0;
+            document.getElementById('areaRemark').value = remark || '';
+            document.getElementById('areaModalTitle').textContent = id > 0 ? '编辑区域' : '新增区域';
+            modal.show();
+        }
+
+        var addBtn = document.getElementById('btnAdd');
+        if (addBtn) { addBtn.addEventListener('click', function () { openModal(0, '', 0, ''); }); }
+
+        document.querySelectorAll('.btn-edit').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                openModal(btn.getAttribute('data-id'), btn.getAttribute('data-name'),
+                          btn.getAttribute('data-sort'), btn.getAttribute('data-remark'));
+            });
+        });
+
+        document.querySelectorAll('.btn-del').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                var id = btn.getAttribute('data-id');
+                wsy.confirm('确定删除区域「' + btn.getAttribute('data-name') + '」吗？', function () {
+                    wsy.post('/Device/DeleteArea', { id: id }).then(function (res) {
+                        if (res.code === 0) { wsy.ok(res.message); setTimeout(function () { location.reload(); }, 700); }
+                        else { wsy.error(res.message); }
+                    });
+                });
+            });
+        });
+
+        document.getElementById('btnSaveArea').addEventListener('click', function () {
+            var payload = {
+                Id: document.getElementById('areaId').value,
+                AreaName: document.getElementById('areaName').value.trim(),
+                Sort: document.getElementById('areaSort').value || 0,
+                Remark: document.getElementById('areaRemark').value.trim()
+            };
+
+            if (!payload.AreaName) { wsy.error('请填写区域名称'); return; }
+
+            wsy.post('/Device/SaveArea', payload).then(function (res) {
+                if (res.code === 0) {
+                    modal.hide();
+                    wsy.ok(res.message);
+                    setTimeout(function () { location.reload(); }, 700);
+                } else { wsy.error(res.message); }
+            });
+        });
+    </script>
+}

@@ -1,0 +1,193 @@
+@using Wsd.AppService.Settings
+@{
+    ViewBag.Title = "参数配置";
+    var settings = ViewBag.Settings as PlatformSettings ?? new PlatformSettings();
+}
+
+<form id="settingsForm">
+    <div class="wsy-card">
+        <div class="wsy-card-head">
+            <h3 class="wsy-card-title"><i class="bi bi-sliders2"></i>采集与报警参数</h3>
+            <span style="font-size:12px;color:var(--wsy-muted);">保存后立即生效，不需要重启站点</span>
+        </div>
+        <div class="wsy-card-body">
+            <div class="wsy-form-row">
+                <div>
+                    <label class="wsy-form-label">平台名称</label>
+                    <input type="text" class="form-control" id="systemName" value="@settings.SystemName" />
+                    <div class="wsy-form-tip">显示在浏览器标题和侧边栏</div>
+                </div>
+                <div>
+                    <label class="wsy-form-label">默认采集间隔（分钟）</label>
+                    <input type="number" class="form-control" id="defaultIntervalMinutes" value="@settings.DefaultIntervalMinutes" min="1" max="60" />
+                    <div class="wsy-form-tip">新建设备的默认值；上限 60，保证数据密度 ≤1 小时</div>
+                </div>
+                <div>
+                    <label class="wsy-form-label">离线判定（分钟）</label>
+                    <input type="number" class="form-control" id="offlineMinutes" value="@settings.OfflineMinutes" min="1" max="1440" />
+                    <div class="wsy-form-tip">
+                        超过该时间没收到数据即判离线。<b>实际判定不会小于该设备采集间隔的 2 倍</b>，
+                        避免阈值等于采集间隔时在两轮之间闪一下"离线"。
+                    </div>
+                </div>
+            </div>
+
+            @* 报警相关参数已从界面下线：报警是屏自己的声光，平台只在后台记台账。
+               这两个值仍按原样回传，避免保存时被清成 0（抑制窗口会直接影响记录的合并效果）。 *@
+            <input type="hidden" id="alarmSuppressMinutes" value="@settings.AlarmSuppressMinutes" />
+            <input type="hidden" id="alarmSoundEnabled" value="@(settings.AlarmSoundEnabled ? "1" : "0")" />
+
+            <div class="wsy-form-row">
+                <div>
+                    <label class="wsy-form-label">未登记设备</label>
+                    <select class="form-select" id="autoRegisterDevice">
+                        <option value="1" @(settings.AutoRegisterDevice ? "selected" : "")>自动建档（首次上报即创建）</option>
+                        <option value="0" @(settings.AutoRegisterDevice ? "" : "selected")>直接丢弃（必须提前登记）</option>
+                    </select>
+                    <div class="wsy-form-tip">建议先登记再上报，自动建档的设备名是「监测点+编号」</div>
+                </div>
+                <div>
+                    <label class="wsy-form-label">平台直连下发</label>
+                    <select class="form-select" id="directPushEnabled">
+                        <option value="1" @(settings.DirectPushEnabled ? "selected" : "")>开启（平台直连设备写参数）</option>
+                        <option value="0" @(settings.DirectPushEnabled ? "" : "selected")>关闭（只由现场网关取指令）</option>
+                    </select>
+                    <div class="wsy-form-tip">设备在 485 后面、服务器连不到屏时选关闭</div>
+                </div>
+                <div>
+                    <label class="wsy-form-label">单次导出最大行数</label>
+                    <input type="number" class="form-control" id="exportMaxRows" value="@settings.ExportMaxRows" min="1000" max="1000000" />
+                    <div class="wsy-form-tip">防止一次导出几百万行把服务器内存打满</div>
+                </div>
+                <div>
+                    <label class="wsy-form-label">历史数据保留天数</label>
+                    <input type="number" class="form-control" id="historyKeepDays" value="@settings.HistoryKeepDays" min="0" max="3650" />
+                    <div class="wsy-form-tip"><strong>0 = 永久保留（默认）</strong>；填大于 0 的天数后，后台每 6 小时清理一次超期数据</div>
+                </div>
+            </div>
+
+            <div style="margin-top:8px;">
+                <button type="button" class="btn btn-primary" id="btnSave"><i class="bi bi-check2 me-1"></i>保存参数</button>
+            </div>
+        </div>
+    </div>
+</form>
+
+<div class="wsy-card">
+    <div class="wsy-card-head">
+        <h3 class="wsy-card-title"><i class="bi bi-database-gear"></i>数据维护</h3>
+        <span style="font-size:12px;color:var(--wsy-muted);">删除后不可恢复，操作前请先备份</span>
+    </div>
+    <div class="wsy-card-body">
+        <div id="dataStats" class="wsy-stat-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px 20px;font-size:13px;margin-bottom:16px;">
+            <div style="color:var(--wsy-muted);">正在读取…</div>
+        </div>
+
+        <div class="wsy-form-row" style="align-items:flex-end;">
+            <div style="flex:0 0 220px;">
+                <label class="wsy-form-label">删除该日期之前的历史数据</label>
+                <input type="date" class="form-control" id="deleteBefore" />
+                <div class="wsy-form-tip">只删历史表（MON_Data），不动设备、报警、下发记录</div>
+            </div>
+            <div style="flex:0 0 auto;">
+                <button type="button" class="btn btn-outline-danger" id="btnDeleteBefore">
+                    <i class="bi bi-scissors me-1"></i>删除
+                </button>
+            </div>
+            <div style="flex:1 1 auto;text-align:right;">
+                <button type="button" class="btn btn-danger" id="btnClearHistory">
+                    <i class="bi bi-trash3 me-1"></i>清空全部历史数据
+                </button>
+            </div>
+        </div>
+
+        <div class="wsy-note" style="margin-top:14px;">
+            <i class="bi bi-exclamation-triangle-fill"></i>
+            <div>
+                删除按每批 5000 行逐步执行，几百万行也不会把表锁死；过程中采集照常入库。<br />
+                合同要求"数据永久保存"，所以默认<strong>不做自动清理</strong>；只有把上面的「保留天数」设成大于 0，后台才会定期删。
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="wsy-card">
+    <div class="wsy-card-head">
+        <h3 class="wsy-card-title"><i class="bi bi-info-circle"></i>关于数据保存</h3>
+    </div>
+    <div class="wsy-card-body" style="font-size:13px;line-height:1.9;color:var(--wsy-muted);">
+        <div><i class="bi bi-check2-circle me-1" style="color:var(--wsy-success);"></i>历史数据永久保存，系统不做自动清理，满足追溯要求。</div>
+        <div><i class="bi bi-check2-circle me-1" style="color:var(--wsy-success);"></i>采集间隔 1~60 分钟可调，写入历史表的密度不超过该间隔，即数据密度 ≤1 小时。</div>
+        <div><i class="bi bi-check2-circle me-1" style="color:var(--wsy-success);"></i>容量估算：100 台设备、1 小时一条，一年约 87.6 万行，占用空间约 100MB 量级。</div>
+        <div><i class="bi bi-exclamation-circle me-1" style="color:#d97706;"></i>若需长期归档，建议定期用 mysqldump 备份整库；数据库本身无需分区也能支撑数年数据。</div>
+    </div>
+</div>
+
+@section scripts {
+    <script>
+        document.getElementById('btnSave').addEventListener('click', function () {
+            var payload = {
+                SystemName: document.getElementById('systemName').value.trim(),
+                DefaultIntervalMinutes: document.getElementById('defaultIntervalMinutes').value,
+                OfflineMinutes: document.getElementById('offlineMinutes').value,
+                AlarmSuppressMinutes: document.getElementById('alarmSuppressMinutes').value,
+                AlarmSoundEnabled: document.getElementById('alarmSoundEnabled').value === '1',
+                AutoRegisterDevice: document.getElementById('autoRegisterDevice').value === '1',
+                ExportMaxRows: document.getElementById('exportMaxRows').value,
+                DirectPushEnabled: document.getElementById('directPushEnabled').value === '1',
+                HistoryKeepDays: document.getElementById('historyKeepDays').value || 0
+            };
+
+            wsy.post('/System/SaveSettings', payload).then(function (res) {
+                if (res.code === 0) { wsy.ok(res.message); setTimeout(function () { location.reload(); }, 800); }
+                else { wsy.error(res.message); }
+            });
+        });
+
+        /* ---------- 数据维护 ---------- */
+        function loadStats() {
+            wsy.get('/System/DataStats').then(function (res) {
+                if (res.code !== 0 || !res.data) return;
+
+                var html = '';
+                for (var key in res.data) {
+                    if (!res.data.hasOwnProperty(key)) continue;
+                    html += '<div><span style="color:var(--wsy-muted);">' + key + '：</span>'
+                         +  '<strong>' + res.data[key] + '</strong></div>';
+                }
+                document.getElementById('dataStats').innerHTML = html;
+            });
+        }
+
+        loadStats();
+
+        document.getElementById('btnDeleteBefore').addEventListener('click', function () {
+            var value = document.getElementById('deleteBefore').value;
+            if (!value) { wsy.error('请先选择要删除的截止日期'); return; }
+
+            wsy.confirm('确定删除 ' + value + ' 之前的所有历史数据吗？\n删掉后无法恢复，建议先导出备份。', function () {
+                var btn = document.getElementById('btnDeleteBefore');
+                btn.disabled = true;
+
+                wsy.post('/System/DeleteDataBefore', { before: value }).then(function (res) {
+                    btn.disabled = false;
+                    if (res.code === 0) { wsy.ok(res.message); loadStats(); }
+                    else { wsy.error(res.message); }
+                }).catch(function () { btn.disabled = false; });
+            });
+        });
+
+        document.getElementById('btnClearHistory').addEventListener('click', function () {
+            wsy.confirm('确定清空全部历史数据吗？\n这是不可恢复的操作，设备档案与报警记录不受影响。', function () {
+                var btn = document.getElementById('btnClearHistory');
+                btn.disabled = true;
+
+                wsy.post('/System/ClearHistory', {}).then(function (res) {
+                    btn.disabled = false;
+                    if (res.code === 0) { wsy.ok(res.message); loadStats(); }
+                    else { wsy.error(res.message); }
+                }).catch(function () { btn.disabled = false; });
+            });
+        });
+    </script>
+}

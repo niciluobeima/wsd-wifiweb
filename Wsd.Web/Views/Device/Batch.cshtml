@@ -1,0 +1,131 @@
+@model Wsd.Common.DtoModel.DeviceBatchModel
+@{
+    ViewBag.Title = "批量新增设备";
+    var areas = ViewBag.Areas as List<Wsd.Common.DtoModel.AreaView> ?? new List<Wsd.Common.DtoModel.AreaView>();
+    var intervalOptions = ViewBag.IntervalOptions as List<int> ?? new List<int> { 1, 5, 10, 15, 30, 60 };
+}
+
+<div class="wsy-card">
+    <div class="wsy-card-head">
+        <h3 class="wsy-card-title"><i class="bi bi-plus-square-dotted"></i>批量新增温湿度屏</h3>
+        <a class="btn btn-sm btn-outline-secondary" href="/Device/Index">返回列表</a>
+    </div>
+    <div class="wsy-card-body">
+        <div class="wsy-form-tip" style="margin-bottom:14px;">
+            扩线时一次建几十上百台：编号自动按「前缀 + 序号」生成，重号的会自动跳过。
+            例如前缀留空、起始 1、数量 100 → 生成编号 1~100。
+        </div>
+
+        <div class="wsy-form-row">
+            <div>
+                <label class="wsy-form-label">编号前缀</label>
+                <input type="text" class="form-control" id="prefix" value="@Model.Prefix" placeholder="可留空，如 A-" />
+            </div>
+            <div>
+                <label class="wsy-form-label">起始序号</label>
+                <input type="number" class="form-control" id="startNo" value="@Model.StartNo" min="0" />
+            </div>
+            <div>
+                <label class="wsy-form-label">数量</label>
+                <input type="number" class="form-control" id="count" value="@Model.Count" min="1" max="200" />
+                <div class="wsy-form-tip">单次最多 200 台</div>
+            </div>
+            <div>
+                <label class="wsy-form-label">名称前缀</label>
+                <input type="text" class="form-control" id="namePrefix" value="@Model.NamePrefix" placeholder="如 温湿度屏" />
+            </div>
+        </div>
+
+        <div class="wsy-form-row">
+            <div>
+                <label class="wsy-form-label">所属区域</label>
+                <select class="form-select" id="areaId">
+                    <option value="">未分区</option>
+                    @foreach (var area in areas)
+                    {
+                        <option value="@area.Id" @(Model.AreaId == area.Id ? "selected" : "")>@area.AreaName</option>
+                    }
+                </select>
+            </div>
+            <div>
+                <label class="wsy-form-label">通信协议</label>
+                <select class="form-select" id="protocol">
+                    <option value="2">Modbus TCP（DR164 网关）</option>
+                    <option value="3">Modbus RTU（DR164 透传）</option>
+                </select>
+                <div class="wsy-form-tip">从站地址按起始序号递增；IP 建完后逐台补</div>
+            </div>
+            <div>
+                <label class="wsy-form-label">端口</label>
+                <input type="number" class="form-control" id="port" value="@Model.Port" />
+            </div>
+            <div>
+                <label class="wsy-form-label">采集间隔（分钟）</label>
+                <select class="form-select" id="intervalMinutes">
+                    @foreach (var minutes in intervalOptions)
+                    {
+                        <option value="@minutes" @(Model.IntervalMinutes == minutes ? "selected" : "")>@minutes 分钟</option>
+                    }
+                </select>
+            </div>
+        </div>
+
+        <div class="wsy-form-row">
+            <div>
+                <label class="wsy-form-label">温度下限（℃）</label>
+                <input type="number" step="0.1" class="form-control" id="tempDown" value="@(Model.TempDown.HasValue ? Model.TempDown.Value.ToString("0.0") : "")" />
+            </div>
+            <div>
+                <label class="wsy-form-label">温度上限（℃）</label>
+                <input type="number" step="0.1" class="form-control" id="tempUp" value="@(Model.TempUp.HasValue ? Model.TempUp.Value.ToString("0.0") : "")" />
+            </div>
+            <div>
+                <label class="wsy-form-label">湿度下限（%RH）</label>
+                <input type="number" step="0.1" class="form-control" id="humiDown" value="@(Model.HumiDown.HasValue ? Model.HumiDown.Value.ToString("0.0") : "")" />
+            </div>
+            <div>
+                <label class="wsy-form-label">湿度上限（%RH）</label>
+                <input type="number" step="0.1" class="form-control" id="humiUp" value="@(Model.HumiUp.HasValue ? Model.HumiUp.Value.ToString("0.0") : "")" />
+            </div>
+        </div>
+
+        <div style="margin-top:16px;display:flex;gap:10px;">
+            <button type="button" class="btn btn-primary" id="btnBatch"><i class="bi bi-check2 me-1"></i>批量创建</button>
+            <a class="btn btn-outline-secondary" href="/Device/Index">取消</a>
+        </div>
+    </div>
+</div>
+
+@section scripts {
+    <script>
+        document.getElementById('btnBatch').addEventListener('click', function () {
+            var payload = {
+                Prefix: document.getElementById('prefix').value.trim(),
+                StartNo: document.getElementById('startNo').value || 1,
+                Count: document.getElementById('count').value || 1,
+                NamePrefix: document.getElementById('namePrefix').value.trim(),
+                AreaId: document.getElementById('areaId').value,
+                IntervalMinutes: document.getElementById('intervalMinutes').value,
+                Protocol: document.getElementById('protocol').value,
+                Port: document.getElementById('port').value || 8000,
+                TempDown: document.getElementById('tempDown').value,
+                TempUp: document.getElementById('tempUp').value,
+                HumiDown: document.getElementById('humiDown').value,
+                HumiUp: document.getElementById('humiUp').value
+            };
+
+            var btn = this;
+            btn.disabled = true;
+
+            wsy.post('/Device/BatchSave', payload).then(function (res) {
+                btn.disabled = false;
+                if (res.code === 0) {
+                    wsy.ok(res.message);
+                    setTimeout(function () { window.location.href = '/Device/Index'; }, 1500);
+                } else {
+                    wsy.error(res.message);
+                }
+            }).catch(function () { btn.disabled = false; });
+        });
+    </script>
+}

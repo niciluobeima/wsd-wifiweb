@@ -1,0 +1,2623 @@
+﻿/* =========================================================
+   环境监测系统 · 后台样式
+   在 Bootstrap 5 之上做一层轻量定制，保持工业监测场景的
+   信息密度：数据要一眼看清，报警要一眼看见。
+   ========================================================= */
+
+:root {
+    --wsy-primary: #2563eb;
+    --wsy-primary-dark: #1d4ed8;
+    --wsy-danger: #dc2626;
+    --wsy-success: #16a34a;
+    --wsy-warn: #f59e0b;
+    --wsy-sidebar-bg: #1e293b;
+    --wsy-sidebar-hover: #334155;
+    --wsy-sidebar-active: #2563eb;
+    --wsy-text: #1f2937;
+    --wsy-text-soft: #475569;    /* 正文软色：表格里的次要信息 */
+    --wsy-text-dim: #94a3b8;     /* 最弱色：占位、单位、时间戳 */
+    --wsy-muted: #6b7280;
+    --wsy-border: #e5e7eb;
+    --wsy-bg: #f4f6f9;
+    --wsy-sidebar-width: 216px;
+    --wsy-header-height: 56px;
+
+    /* 主题色板：深浅两套只需覆盖下面这些，组件样式全部引用变量 */
+    --wsy-card-bg: #ffffff;
+    --wsy-header-bg: rgba(255, 255, 255, 0.94);
+    --wsy-input-bg: #ffffff;
+    --wsy-table-head-bg: #f8fafc;
+    --wsy-hover-bg: #f1f5f9;
+    --wsy-soft-bg: #f8fafc;
+    --wsy-shadow: 0 1px 2px rgba(16, 24, 40, 0.04);
+    --wsy-shadow-lg: 0 8px 24px rgba(16, 24, 40, 0.08);
+
+    /* 状态色底：标签、统计图标、提示条共用 */
+    --wsy-tint-blue: #eff6ff;
+    --wsy-tint-green: #f0fdf4;
+    --wsy-tint-red: #fef2f2;
+    --wsy-tint-amber: #fffbeb;
+    --wsy-tint-gray: #f1f5f9;
+}
+
+/*
+ * 深色主题：只覆盖变量，不动任何组件规则。
+ * 由顶栏的月亮按钮切换（site.js），选择记在 localStorage，刷新后保持。
+ *
+ * 为什么能在不改组件的前提下生效：所有卡片/输入框/表格的颜色都引用
+ * --wsy-card-bg / --wsy-input-bg / --wsy-table-head-bg 这些变量。
+ */
+html[data-theme="dark"] {
+    /* 配色参照若依：中性灰黑，不用蓝调。
+       蓝调（原 #0b1220）长时间盯屏偏冷，而且和浅色模式的蓝主色叠在一起发闷。 */
+    --wsy-primary: #409eff;
+    --wsy-primary-dark: #337ecc;
+    --wsy-danger: #f56c6c;
+    --wsy-success: #67c23a;
+    --wsy-warn: #e6a23c;
+
+    /* 侧边栏在深色下再压暗一档，和内容区拉开层次 */
+    --wsy-sidebar-bg: #141414;
+    --wsy-sidebar-hover: #262626;
+    --wsy-sidebar-active: #409eff;
+
+    --wsy-text: #e5e5e5;
+    --wsy-text-soft: #d2d2d2;
+    --wsy-text-dim: #9a9a9a;
+    --wsy-muted: #b5b5b5;
+    --wsy-border: #303030;
+    --wsy-bg: #141414;
+
+    --wsy-card-bg: #1e1e1e;
+    --wsy-header-bg: rgba(20, 20, 20, 0.94);
+    --wsy-input-bg: #141414;
+    --wsy-table-head-bg: #1a1a1a;
+    --wsy-hover-bg: #262626;
+    --wsy-soft-bg: #1a1a1a;
+    --wsy-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+    --wsy-shadow-lg: 0 8px 24px rgba(0, 0, 0, 0.55);
+
+    /* 深色下状态底改成半透明，避免亮块刺眼 */
+    --wsy-tint-blue: rgba(64, 158, 255, 0.16);
+    --wsy-tint-green: rgba(103, 194, 58, 0.14);
+    --wsy-tint-red: rgba(245, 108, 108, 0.16);
+    --wsy-tint-amber: rgba(230, 162, 60, 0.16);
+    --wsy-tint-gray: rgba(163, 163, 163, 0.14);
+}
+
+* {
+    box-sizing: border-box;
+}
+
+html, body {
+    height: 100%;
+    margin: 0;
+}
+
+body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", "PingFang SC", sans-serif;
+    font-size: 14px;
+    color: var(--wsy-text);
+    background: var(--wsy-bg);
+    -webkit-font-smoothing: antialiased;
+}
+
+/* ==================== 整体布局 ==================== */
+
+.wsy-app {
+    display: flex;
+    min-height: 100vh;
+}
+
+.wsy-sidebar {
+    width: var(--wsy-sidebar-width);
+    background: var(--wsy-sidebar-bg);
+    color: #cbd5e1;
+    flex: 0 0 var(--wsy-sidebar-width);
+    display: flex;
+    flex-direction: column;
+    position: fixed;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 100;
+    transition: width .18s ease, transform .18s ease;
+    overflow-y: auto;
+    overflow-x: hidden;
+}
+
+.wsy-sidebar::-webkit-scrollbar {
+    width: 6px;
+}
+
+.wsy-sidebar::-webkit-scrollbar-thumb {
+    background: #475569;
+    border-radius: 3px;
+}
+
+.wsy-logo {
+    height: var(--wsy-header-height);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 0 18px;
+    font-size: 16px;
+    font-weight: 600;
+    color: #fff;
+    letter-spacing: .5px;
+    border-bottom: 1px solid rgba(255,255,255,.07);
+    flex: 0 0 auto;
+}
+
+.wsy-logo i {
+    font-size: 20px;
+    color: #38bdf8;
+}
+
+.wsy-logo span {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.wsy-nav {
+    padding: 10px 0;
+    flex: 1 1 auto;
+}
+
+.wsy-nav-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    box-sizing: border-box;
+    padding: 9px 14px 9px 12px;
+    color: #cbd5e1;
+    text-decoration: none;
+    font-size: 13.5px;
+    line-height: 20px;
+    border-left: 3px solid transparent;
+    transition: background .15s, color .15s;
+    white-space: nowrap;
+}
+
+/* 图标定宽 + 居中。
+   不定宽的话文字左边缘会跟着图标字形宽度跑（首页概览/实时数据/历史数据三行的
+   文字起点对不齐，就是 bi-speedometer2 / bi-broadcast / bi-graph-up 宽度不同造成的）。
+   必须写 flex:0 0 18px —— 只写 width 时 flex 项默认 min-width:auto，宽字形照样撑开。 */
+.wsy-nav-item > i:first-child {
+    flex: 0 0 18px;
+    width: 18px;
+    height: 18px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+    line-height: 1;
+}
+
+.wsy-nav-item > span {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.wsy-nav-item:hover {
+    background: var(--wsy-sidebar-hover);
+    color: #fff;
+}
+
+.wsy-nav-item.active {
+    background: rgba(37,99,235,.18);
+    color: #fff;
+    border-left-color: var(--wsy-sidebar-active);
+    font-weight: 500;
+}
+
+/* ---------------- 导航分类（可展开/收起） ---------------- */
+
+/* 分类标题行：比子项更实一点，让人一眼看出这是分组而不是页面 */
+.wsy-nav-item.group-head {
+    font-weight: 600;
+    color: #e2e8f0;
+    letter-spacing: .2px;
+}
+
+.wsy-nav-item.group-head:hover {
+    color: #fff;
+}
+
+/* 分类标题用 <button> 渲染（无对应页面时），把浏览器默认样式清掉 */
+.wsy-nav-toggle {
+    background: none;
+    border: 0;
+    border-left: 3px solid transparent;
+    font-family: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+/* 右侧展开箭头：展开时转 90 度 */
+.wsy-nav-arrow {
+    flex: 0 0 14px;
+    width: 14px;
+    font-size: 11px;
+    color: var(--wsy-muted);
+    transition: transform .18s ease, color .18s ease;
+}
+
+.wsy-nav-group.open > .wsy-nav-item .wsy-nav-arrow {
+    transform: rotate(90deg);
+    color: var(--wsy-muted);
+}
+
+/* 子菜单容器：收起时高度为 0。
+   用 max-height 而不是 display:none，是为了有展开动画；
+   分类下最多 9 个子项（约 9×38=342px），900px 的上限足够。 */
+.wsy-nav-sub {
+    max-height: 0;
+    overflow: hidden;
+    transition: max-height .22s ease;
+}
+
+.wsy-nav-group.open > .wsy-nav-sub {
+    max-height: 900px;
+}
+
+/* 子项：图标起点比父项右移一档（12+34=46 vs 12），文字整体跟着缩进 */
+.wsy-nav-item.sub {
+    padding-left: 34px;
+    font-size: 13px;
+    color: #a8b6c8;
+}
+
+.wsy-nav-item.sub > i:first-child {
+    flex: 0 0 16px;
+    width: 16px;
+    height: 16px;
+    font-size: 14px;
+}
+
+.wsy-nav-group {
+    margin-top: 2px;
+}
+
+.wsy-sidebar-footer {
+    padding: 10px 18px;
+    font-size: 11px;
+    color: var(--wsy-muted);
+    border-top: 1px solid rgba(255,255,255,.07);
+    flex: 0 0 auto;
+}
+
+.wsy-main {
+    flex: 1 1 auto;
+    margin-left: var(--wsy-sidebar-width);
+    min-width: 0;
+
+    /* 同理：作为 flex 子项也允许收缩，否则内容超长时整页滚不动 */
+    min-height: 0;
+
+    display: flex;
+    flex-direction: column;
+    transition: margin-left .18s ease;
+}
+
+.wsy-header {
+    height: var(--wsy-header-height);
+    background: var(--wsy-card-bg);
+    border-bottom: 1px solid var(--wsy-border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 20px;
+    position: sticky;
+    top: 0;
+    z-index: 90;
+}
+
+.wsy-header-left,
+.wsy-header-right {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.wsy-page-title {
+    font-size: 16px;
+    font-weight: 600;
+    margin: 0;
+    color: var(--wsy-text);
+}
+
+.wsy-icon-btn {
+    position: relative;
+    width: 34px;
+    height: 34px;
+    border: none;
+    background: transparent;
+    border-radius: 8px;
+    color: var(--wsy-muted);
+    font-size: 18px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    text-decoration: none;
+    transition: background .15s, color .15s;
+}
+
+.wsy-icon-btn:hover {
+    background: var(--wsy-hover-bg);
+    color: var(--wsy-primary);
+}
+
+.wsy-badge {
+    position: absolute;
+    top: 2px;
+    right: 0;
+    min-width: 16px;
+    height: 16px;
+    padding: 0 4px;
+    background: var(--wsy-danger);
+    color: #fff;
+    font-size: 10px;
+    line-height: 16px;
+    border-radius: 8px;
+    text-align: center;
+    font-weight: 600;
+}
+
+.wsy-user-btn {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    border: none;
+    background: transparent;
+    color: var(--wsy-text);
+    font-size: 13.5px;
+    padding: 6px 10px;
+    border-radius: 8px;
+    cursor: pointer;
+}
+
+.wsy-user-btn:hover {
+    background: var(--wsy-hover-bg);
+}
+
+.wsy-user-btn i:first-child {
+    font-size: 18px;
+    color: var(--wsy-primary);
+}
+
+.wsy-user-btn i:last-child {
+    font-size: 11px;
+    color: var(--wsy-muted);
+}
+
+.wsy-content {
+    padding: 18px 20px 28px;
+    flex: 1 1 auto;
+
+    /* 内容区自己滚动：flex 子项默认 min-height:auto 会撑住不收缩，
+       不加这两行的话内容超长时溢出到容器外、整页滚不动。
+       侧边栏和顶栏保持固定，只滚内容区。 */
+    overflow-y: auto;
+    min-height: 0;
+}
+
+/* ==================== 在线记录：设备总览 ==================== */
+
+/* 总览表固定高度、内部滚动，表头要吸顶。
+   注意：全局的 .wsy-table thead th 吸顶规则挂在 body.page-fixed-list 下，
+   而在线记录页是整页自然滚动（不在 page-fixed-list 里），所以要单独给一份。 */
+.online-summary-body thead th {
+    position: sticky;
+    top: 0;
+    background: var(--wsy-card-bg);
+    z-index: 2;
+    box-shadow: inset 0 -1px 0 var(--wsy-border);
+}
+
+.online-summary-body tbody tr:hover {
+    background: var(--wsy-soft-bg);
+}
+
+/* 侧边栏收起态 */
+body.sidebar-collapsed .wsy-sidebar {
+    width: 64px;
+    flex-basis: 64px;
+}
+
+body.sidebar-collapsed .wsy-sidebar .wsy-logo span,
+body.sidebar-collapsed .wsy-nav-item span,
+body.sidebar-collapsed .wsy-sidebar-footer {
+    display: none;
+}
+
+/* 收起态只剩图标：箭头和子菜单都藏掉，图标居中 */
+body.sidebar-collapsed .wsy-nav-arrow,
+body.sidebar-collapsed .wsy-nav-sub {
+    display: none;
+}
+
+body.sidebar-collapsed .wsy-nav-item,
+body.sidebar-collapsed .wsy-nav-item.sub {
+    padding-left: 12px;
+    padding-right: 12px;
+    justify-content: center;
+}
+
+body.sidebar-collapsed .wsy-main {
+    margin-left: 64px;
+}
+
+/* ==================== 面包屑 + 多页签 ==================== */
+
+/* 顶栏左侧改成路径导航，末级就是当前页标题，原来 h1 的信息没丢 */
+.wsy-crumb {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13.5px;
+    color: var(--wsy-muted);
+    min-width: 0;
+}
+
+.wsy-crumb a {
+    color: var(--wsy-muted);
+    text-decoration: none;
+    flex: 0 0 auto;
+}
+
+.wsy-crumb a:hover {
+    color: var(--wsy-primary);
+}
+
+.wsy-crumb i {
+    font-size: 10px;
+    color: #cbd5e1;
+    flex: 0 0 auto;
+}
+
+.wsy-crumb span {
+    flex: 0 1 auto;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.wsy-crumb .current {
+    color: var(--wsy-text);
+    font-weight: 600;
+}
+
+/* 页签条：高度固定，内容横向滚动，不换行 */
+.wsy-tabs {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    height: 40px;
+    padding: 0 8px 0 10px;
+    background: var(--wsy-card-bg);
+    border-bottom: 1px solid var(--wsy-border);
+    position: relative;
+    z-index: 80;
+}
+
+.wsy-tabs-scroll {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex: 1 1 auto;
+    min-width: 0;
+    height: 100%;
+    padding: 6px 0;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;          /* Firefox：页签多了用滚轮横滚，不显示滚动条 */
+    -ms-overflow-style: none;
+}
+
+.wsy-tabs-scroll::-webkit-scrollbar {
+    height: 0;
+}
+
+.wsy-tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex: 0 0 auto;
+    height: 28px;
+    padding: 0 6px 0 10px;
+    border: 1px solid var(--wsy-border);
+    border-radius: 4px;
+    background: var(--wsy-card-bg);
+    color: var(--wsy-text);
+    font-size: 12.5px;
+    line-height: 1;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: background .15s, color .15s, border-color .15s;
+}
+
+.wsy-tab:hover {
+    background: var(--wsy-soft-bg);
+    color: var(--wsy-primary);
+    border-color: #cbd5e1;
+}
+
+.wsy-tab.active {
+    background: var(--wsy-primary);
+    border-color: var(--wsy-primary);
+    color: #fff;
+}
+
+/* 关闭按钮：默认淡显，悬停才明显，避免一排 × 太扎眼 */
+.wsy-tab .wsy-tab-close {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 15px;
+    height: 15px;
+    border-radius: 50%;
+    font-size: 11px;
+    color: inherit;
+    opacity: .45;
+}
+
+.wsy-tab .wsy-tab-close:hover {
+    opacity: 1;
+    background: rgba(15,23,42,.1);
+}
+
+.wsy-tab.active .wsy-tab-close:hover {
+    background: rgba(255,255,255,.28);
+}
+
+.wsy-tabs-more {
+    flex: 0 0 auto;
+    width: 26px;
+    height: 26px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid var(--wsy-border);
+    border-radius: 4px;
+    background: var(--wsy-card-bg);
+    color: var(--wsy-muted);
+    font-size: 13px;
+    cursor: pointer;
+}
+
+.wsy-tabs-more:hover {
+    background: var(--wsy-hover-bg);
+    color: var(--wsy-text);
+}
+
+.wsy-tabs-menu {
+    display: none;
+    position: absolute;
+    right: 8px;
+    top: 38px;
+    min-width: 118px;
+    padding: 4px;
+    background: var(--wsy-card-bg);
+    border: 1px solid var(--wsy-border);
+    border-radius: 8px;
+    box-shadow: 0 10px 24px rgba(15,23,42,.14);
+    z-index: 130;
+}
+
+.wsy-tabs-menu.show {
+    display: block;
+}
+
+.wsy-tabs-menu button {
+    display: block;
+    width: 100%;
+    padding: 7px 10px;
+    border: 0;
+    border-radius: 6px;
+    background: none;
+    text-align: left;
+    font-size: 13px;
+    color: var(--wsy-text);
+    cursor: pointer;
+}
+
+.wsy-tabs-menu button:hover {
+    background: var(--wsy-hover-bg);
+    color: var(--wsy-primary);
+}
+
+/* ==================== 卡片 ==================== */
+
+.wsy-card {
+    background: var(--wsy-card-bg);
+    border: 1px solid var(--wsy-border);
+    border-radius: 10px;
+    margin-bottom: 16px;
+}
+
+.wsy-card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--wsy-border);
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.wsy-card-title {
+    font-size: 14.5px;
+    font-weight: 600;
+    margin: 0;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.wsy-card-title i {
+    color: var(--wsy-primary);
+}
+
+.wsy-card-body {
+    padding: 16px;
+}
+
+.wsy-card-body.p-0 {
+    padding: 0;
+}
+
+/* ==================== 统计卡 ==================== */
+
+.wsy-stat-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+    gap: 14px;
+    margin-bottom: 16px;
+}
+
+.wsy-stat {
+    background: var(--wsy-card-bg);
+    border: 1px solid var(--wsy-border);
+    border-radius: 10px;
+    padding: 16px 18px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+}
+
+.wsy-stat-icon {
+    width: 44px;
+    height: 44px;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 21px;
+    flex: 0 0 44px;
+}
+
+.wsy-stat-icon.blue { background: var(--wsy-tint-blue); color: var(--wsy-primary); }
+.wsy-stat-icon.green { background: var(--wsy-tint-green); color: var(--wsy-success); }
+.wsy-stat-icon.red { background: var(--wsy-tint-red); color: var(--wsy-danger); }
+.wsy-stat-icon.amber { background: var(--wsy-tint-amber); color: var(--wsy-warn); }
+
+.wsy-stat-meta {
+    min-width: 0;
+}
+
+.wsy-stat-value {
+    font-size: 24px;
+    font-weight: 700;
+    line-height: 1.15;
+    color: var(--wsy-text);
+}
+
+.wsy-stat-label {
+    font-size: 12.5px;
+    color: var(--wsy-muted);
+    margin-top: 2px;
+}
+
+/* ==================== 表格 ==================== */
+
+.wsy-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13.5px;
+}
+
+.wsy-table thead th {
+    background: var(--wsy-soft-bg);
+    color: var(--wsy-text);
+    font-weight: 600;
+    font-size: 12.5px;
+    text-align: left;
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--wsy-border);
+    white-space: nowrap;
+}
+
+.wsy-table tbody td {
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--wsy-border);
+    vertical-align: middle;
+}
+
+/* 斑马纹：偶数行浅灰，横向看数据不容易串行 */
+.wsy-table tbody tr:nth-child(even) {
+    background: var(--wsy-soft-bg);
+}
+
+/* 悬停加深（比斑马纹深一档，两种行都能看出反馈） */
+.wsy-table tbody tr:hover {
+    background: var(--wsy-hover-bg);
+}
+
+.wsy-table tbody tr:last-child td {
+    border-bottom: none;
+}
+
+.wsy-table .num {
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+}
+
+.wsy-empty {
+    padding: 48px 16px;
+    text-align: center;
+    color: var(--wsy-muted);
+}
+
+.wsy-empty i {
+    font-size: 40px;
+    display: block;
+    margin-bottom: 10px;
+    color: #cbd5e1;
+}
+
+/* ==================== 标签 ==================== */
+
+.wsy-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 8px;
+    border-radius: 20px;
+    font-size: 12px;
+    line-height: 18px;
+    font-weight: 500;
+    white-space: nowrap;
+}
+
+.wsy-tag.gray { background: var(--wsy-hover-bg); color: var(--wsy-muted); }
+.wsy-tag.blue { background: var(--wsy-tint-blue); color: var(--wsy-primary); }
+.wsy-tag.green { background: var(--wsy-tint-green); color: var(--wsy-success); }
+.wsy-tag.red { background: var(--wsy-tint-red); color: var(--wsy-danger); }
+.wsy-tag.amber { background: var(--wsy-tint-amber); color: var(--wsy-warn); }
+
+.wsy-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    display: inline-block;
+}
+
+.wsy-dot.online { background: var(--wsy-success); box-shadow: 0 0 0 3px rgba(22,163,74,.15); }
+.wsy-dot.offline { background: var(--wsy-text-dim); }
+/* ==================== 实时数据卡片 ==================== */
+
+.wsy-device-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+    gap: 14px;
+}
+
+.wsy-device {
+    background: var(--wsy-card-bg);
+    border: 1px solid var(--wsy-border);
+    border-radius: 10px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+}
+
+.wsy-device.offline {
+    opacity: .72;
+}
+
+/* 深色下 opacity 会把浅色文字压暗到看不清，抬到 .92，
+   离线感靠右上角的「离线」标签和灰色圆点表达就够了 */
+html[data-theme="dark"] .wsy-device.offline {
+    opacity: .92;
+}
+
+.wsy-device-head {
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--wsy-border);
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.wsy-device-name {
+    font-size: 14px;
+    font-weight: 600;
+    margin: 0 0 3px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.wsy-device-sub {
+    font-size: 12px;
+    color: var(--wsy-muted);
+}
+
+.wsy-device-body {
+    padding: 12px 14px 14px;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(88px, 1fr));
+    gap: 10px;
+    flex: 1 1 auto;
+}
+
+.wsy-metric {
+    background: var(--wsy-soft-bg);
+    border-radius: 8px;
+    padding: 9px 10px;
+    text-align: center;
+}
+
+.wsy-metric-name {
+    font-size: 11.5px;
+    color: var(--wsy-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.wsy-metric-value {
+    font-size: 19px;
+    font-weight: 700;
+    line-height: 1.3;
+    font-variant-numeric: tabular-nums;
+    color: var(--wsy-text);
+}
+
+.wsy-metric-unit {
+    font-size: 10.5px;
+    color: var(--wsy-muted);
+    margin-left: 1px;
+    font-weight: 400;
+}
+
+/* ==================== 表单 ==================== */
+
+.wsy-form-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+    margin-bottom: 14px;
+}
+
+.wsy-form-label {
+    flex: 0 0 104px;
+    text-align: right;
+    font-size: 13.5px;
+    color: var(--wsy-text);
+    padding-top: 7px;
+}
+
+.wsy-form-label .req {
+    color: var(--wsy-danger);
+    margin-right: 2px;
+}
+
+.wsy-form-control {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.wsy-form-tip {
+    font-size: 12px;
+    color: var(--wsy-muted);
+    margin-top: 4px;
+}
+
+.form-control,
+.form-select {
+    font-size: 13.5px;
+    border-color: var(--wsy-border);
+}
+
+.form-control:focus,
+.form-select:focus {
+    border-color: var(--wsy-primary);
+    box-shadow: 0 0 0 3px rgba(37,99,235,.1);
+}
+
+.wsy-filter {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: flex-end;
+}
+
+.wsy-filter .form-control,
+.wsy-filter .form-select {
+    width: auto;
+    min-width: 130px;
+}
+
+/* ---------- 竖排字段块（标签在上、控件在下） ----------
+   .wsy-form-label 原本是为「标签在左、控件在右」的行式表单写的
+   （flex:0 0 104px + 右对齐），在块级容器里只是碰巧没生效。
+   这里显式覆盖，避免以后有人在字段块上加 display:block 就变成右对齐。 */
+.wsy-field {
+    margin-bottom: 14px;
+}
+
+.wsy-field:last-child {
+    margin-bottom: 0;
+}
+
+.wsy-field > .wsy-form-label {
+    display: block;
+    flex: none;
+    width: auto;
+    text-align: left;
+    padding-top: 0;
+    margin-bottom: 5px;
+    font-weight: 500;
+}
+
+/* 同一行放两个字段，窄屏自动堆叠 */
+/* 当前模式下不生效的字段块：整块压暗，控件禁用后浏览器不再响应 */
+.wsy-dim {
+    opacity: .55;
+}
+
+.wsy-dim .form-control,
+.wsy-dim .form-select,
+.wsy-dim .btn {
+    cursor: not-allowed;
+}
+
+/* 表单里的说明条：解释"这一栏是干什么的"，比一行小字更容易被看到 */
+.wsy-note {
+    display: flex;
+    gap: 8px;
+    align-items: flex-start;
+    padding: 10px 13px;
+    border-radius: 8px;
+    background: var(--wsy-tint-blue);
+    color: var(--wsy-text);
+    font-size: 12.5px;
+    line-height: 1.7;
+    margin-bottom: 14px;
+}
+
+.wsy-note i {
+    color: var(--wsy-primary);
+    margin-top: 2px;
+}
+
+/* ---------- 指标勾选（型号编辑弹层） ---------- */
+
+.wsy-metric-picker {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 22px;
+    padding: 11px 14px;
+    border: 1px solid var(--wsy-border);
+    border-radius: 8px;
+    background: var(--wsy-soft-bg);
+}
+
+.wsy-check {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 13.5px;
+    cursor: pointer;
+    user-select: none;
+}
+
+.wsy-check input {
+    width: 15px;
+    height: 15px;
+    margin: 0;
+    cursor: pointer;
+}
+
+/* ---------- 指标阈值表格（设备编辑页） ---------- */
+
+.wsy-metric-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+}
+
+.wsy-metric-table th {
+    text-align: left;
+    font-weight: 600;
+    font-size: 12.5px;
+    color: var(--wsy-muted);
+    padding: 8px 10px;
+    background: var(--wsy-soft-bg);
+    border-bottom: 1px solid var(--wsy-border);
+    white-space: nowrap;
+}
+
+.wsy-metric-table td {
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--wsy-border);
+    vertical-align: middle;
+}
+
+.wsy-metric-table tr:last-child td {
+    border-bottom: none;
+}
+
+.wsy-metric-table .form-control {
+    height: 32px;
+    padding: 3px 9px;
+}
+
+.wsy-metric-name {
+    font-weight: 500;
+}
+
+.wsy-metric-code {
+    font-size: 11.5px;
+    color: var(--wsy-muted);
+    margin-left: 5px;
+}
+
+.wsy-metric-table .col-num {
+    width: 110px;
+}
+
+.wsy-metric-table .col-check {
+    width: 52px;
+    text-align: center;
+}
+
+/* ---------- 调校工作台：左输入、右读数 ---------- */
+
+.wsy-calib-layout {
+    display: flex;
+    align-items: flex-start;
+    gap: 18px;
+}
+
+.wsy-calib-form {
+    flex: 0 0 340px;
+    min-width: 0;
+}
+
+.wsy-calib-panel {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+/* 读数/结果面板：固定最小高度，两块等高且不会因文字长短跳动 */
+.wsy-readout {
+    background: var(--wsy-soft-bg);
+    border: 1px solid var(--wsy-border);
+    border-radius: 8px;
+    padding: 11px 14px;
+    font-size: 13px;
+    line-height: 1.7;
+    min-height: 76px;
+}
+
+.wsy-readout .sub {
+    font-size: 12px;
+    color: var(--wsy-muted);
+    margin-top: 6px;
+    line-height: 1.6;
+}
+
+.wsy-readout .val {
+    font-size: 15px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 900px) {
+    .wsy-calib-layout {
+        flex-direction: column;
+    }
+
+    .wsy-calib-form {
+        flex: 1 1 auto;
+        width: 100%;
+    }
+
+    .wsy-calib-panel {
+        width: 100%;
+    }
+}
+
+/* ==================== 按钮 ==================== */
+
+.btn {
+    font-size: 13.5px;
+    border-radius: 7px;
+}
+
+.btn-primary {
+    background: var(--wsy-primary);
+    border-color: var(--wsy-primary);
+}
+
+.btn-primary:hover {
+    background: var(--wsy-primary-dark);
+    border-color: var(--wsy-primary-dark);
+}
+
+.btn-sm {
+    font-size: 12.5px;
+    padding: 3px 9px;
+}
+
+.wsy-link-btn {
+    border: none;
+    background: none;
+    color: var(--wsy-primary);
+    padding: 0 4px;
+    font-size: 13px;
+    cursor: pointer;
+}
+
+.wsy-link-btn:hover {
+    text-decoration: underline;
+}
+
+.wsy-link-btn.danger {
+    color: var(--wsy-danger);
+}
+
+/* ==================== 分页 ==================== */
+
+/* 数值列：右对齐 + 等宽数字，扫一眼就能比大小 */
+.wsy-table td.num,
+.wsy-table th.num {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+.wsy-unit {
+    color: var(--wsy-text-dim);
+    font-weight: 400;
+    font-size: 11.5px;
+    margin-left: 2px;
+}
+
+/* 历史页筛选栏：控件统一矮一档，标签小一号，一行放得下 */
+.wsy-filter .form-label {
+    font-size: 12.5px;
+    color: var(--wsy-muted);
+    margin-bottom: 3px;
+}
+
+.wsy-pager {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 16px;
+    border-top: 1px solid var(--wsy-border);
+    font-size: 13px;
+    color: var(--wsy-muted);
+    flex-wrap: wrap;
+}
+
+.wsy-pager-btns {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+}
+
+.wsy-pager-btns button {
+    min-width: 32px;
+    height: 30px;
+    border: 1px solid var(--wsy-border);
+    background: var(--wsy-card-bg);
+    border-radius: 6px;
+    font-size: 13px;
+    color: var(--wsy-text);
+    cursor: pointer;
+}
+
+.wsy-pager-btns button:hover:not(:disabled) {
+    border-color: var(--wsy-primary);
+    color: var(--wsy-primary);
+}
+
+.wsy-pager-btns button.active {
+    background: var(--wsy-primary);
+    border-color: var(--wsy-primary);
+    color: #fff;
+}
+
+.wsy-pager-btns button:disabled {
+    opacity: .45;
+    cursor: not-allowed;
+}
+
+/* ==================== 提示 ==================== */
+
+.wsy-toast {
+    position: fixed;
+    top: 74px;
+    left: 50%;
+    transform: translateX(-50%) translateY(-16px);
+    background: #1f2937;
+    color: #fff;
+    padding: 10px 18px;
+    border-radius: 8px;
+    font-size: 13.5px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity .2s, transform .2s;
+    z-index: 3000;
+    max-width: 80vw;
+    box-shadow: 0 8px 24px rgba(0,0,0,.18);
+}
+
+.wsy-toast.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+}
+
+.wsy-toast.error {
+    background: #b91c1c;
+}
+
+.wsy-toast.success {
+    background: #15803d;
+}
+
+/* ==================== 弹窗 ==================== */
+
+.modal-header {
+    padding: 12px 18px;
+}
+
+.modal-title {
+    font-size: 15px;
+    font-weight: 600;
+}
+
+.modal-body {
+    padding: 18px;
+}
+
+.modal-footer {
+    padding: 10px 18px;
+    border-top: 1px solid var(--wsy-border);
+}
+
+/* ==================== 树形权限 ==================== */
+
+.wsy-tree {
+    border: 1px solid var(--wsy-border);
+    border-radius: 8px;
+    padding: 10px 12px;
+    max-height: 460px;
+    overflow: auto;
+}
+
+.wsy-tree-node {
+    padding: 4px 0;
+}
+
+.wsy-tree-node .form-check {
+    margin-bottom: 0;
+    min-height: auto;
+}
+
+.wsy-tree-children {
+    padding-left: 24px;
+    border-left: 1px dashed var(--wsy-border);
+    margin-left: 8px;
+}
+
+/* ==================== 登录页 ==================== */
+
+.wsy-login-page {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: linear-gradient(135deg, #1e293b 0%, #0f172a 55%, #1e3a8a 100%);
+    padding: 20px;
+}
+
+.wsy-login-box {
+    width: 100%;
+    max-width: 400px;
+    background: var(--wsy-card-bg);
+    border-radius: 14px;
+    padding: 34px 32px 30px;
+    box-shadow: 0 20px 50px rgba(0,0,0,.28);
+}
+
+.wsy-login-logo {
+    text-align: center;
+    margin-bottom: 26px;
+}
+
+.wsy-login-logo i {
+    font-size: 38px;
+    color: var(--wsy-primary);
+}
+
+/* 企业信息里配了 logo 时显示图片，替换掉上面那个默认图标 */
+.wsy-login-logo-img {
+    display: block;
+    height: 56px;
+    width: auto;
+    max-width: 200px;
+    object-fit: contain;
+    margin: 0 auto;
+}
+
+.wsy-login-logo h2 {
+    font-size: 20px;
+    font-weight: 700;
+    margin: 10px 0 4px;
+}
+
+.wsy-login-logo p {
+    font-size: 12.5px;
+    color: var(--wsy-muted);
+    margin: 0;
+}
+
+.wsy-captcha {
+    display: flex;
+    gap: 10px;
+}
+
+.wsy-captcha img {
+    height: 38px;
+    border-radius: 7px;
+    border: 1px solid var(--wsy-border);
+    cursor: pointer;
+    flex: 0 0 100px;
+    object-fit: cover;
+}
+
+/* ==================== 响应式 ==================== */
+
+@media (max-width: 992px) {
+    .wsy-sidebar {
+        transform: translateX(-100%);
+    }
+
+    body.sidebar-open .wsy-sidebar {
+        transform: translateX(0);
+    }
+
+    .wsy-main {
+        margin-left: 0 !important;
+    }
+
+    .wsy-content {
+        padding: 14px 12px 24px;
+    }
+}
+
+/* ==================== 全站统一：整页固定，只滚动内容区 ==================== */
+
+/* 高度链：app 定高 100vh，main 裁剪自己的溢出（不动 fixed 侧边栏），content 逐级填满 */
+body.page-fixed-list {
+    overflow: hidden;
+}
+
+body.page-fixed-list .wsy-app {
+    height: 100vh;
+    min-height: 0;
+}
+
+body.page-fixed-list .wsy-main {
+    min-height: 0;
+    overflow: hidden;
+}
+
+body.page-fixed-list .wsy-content {
+    min-height: 0;
+}
+
+
+/* 内容区分成「固定的前几块」+「占满剩余的最后一块」 */
+body.page-fixed-list .wsy-content {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+}
+
+body.page-fixed-list .wsy-content > .wsy-card:not(.is-main-card),
+body.page-fixed-list .wsy-content > .wsy-stat-grid {
+    flex: 0 0 auto;
+}
+
+/* 最后一张卡占满剩余高度，内部再分「卡头 / 卡体」 */
+body.page-fixed-list .wsy-content > .wsy-card.is-main-card {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    margin-bottom: 0;
+}
+
+body.page-fixed-list .wsy-content > .wsy-card.is-main-card > .wsy-card-head {
+    flex: 0 0 auto;
+}
+
+body.page-fixed-list .wsy-content > .wsy-card.is-main-card > .wsy-card-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: auto;
+}
+
+/* 表头吸顶：相对上面那个滚动容器定位 */
+body.page-fixed-list .wsy-table thead th {
+    position: sticky;
+    top: 0;
+    background: var(--wsy-card-bg);
+    z-index: 2;
+    box-shadow: inset 0 -1px 0 var(--wsy-border);
+}
+
+/* 分页吸底：滚动时始终贴在卡片底部 */
+body.page-fixed-list .wsy-content > .wsy-card.is-main-card > .wsy-card-body > .wsy-pager,
+body.page-fixed-list .wsy-content > .wsy-card.is-main-card > .wsy-pager {
+    position: sticky;
+    bottom: 0;
+    background: var(--wsy-card-bg);
+    z-index: 2;
+}
+
+/* 首页两张卡平分剩余高度，各自内部滚动 */
+body.page-fixed-list.page-home .wsy-content > .wsy-card:not(.is-main-card) {
+    flex: 1 1 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+body.page-fixed-list.page-home .wsy-content > .wsy-card:not(.is-main-card) > .wsy-card-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: auto;
+}
+
+/* 首页「实时监测」卡隐藏滚动条（内容超出仍可用滚轮滚动）；
+   「最近报警」卡保留滚动条，方便看出还有多少条没看。 */
+body.page-fixed-list.page-home .wsy-card-body.home-grid-body {
+    scrollbar-width: none;          /* Firefox */
+    -ms-overflow-style: none;       /* 旧版 Edge / IE */
+}
+
+body.page-fixed-list.page-home .wsy-card-body.home-grid-body::-webkit-scrollbar {
+    width: 0;
+    height: 0;                      /* Chrome / Edge / Safari */
+}
+
+/* ---------- 首页「实时监测」：5 台设备横排一行，高度固定，不滚动 ---------- */
+
+/* 关键：这张卡的高度由内容决定，不参与和「最近报警」平分剩余高度。
+   原来两张卡一个 flex:1 1 0（基础高度 0）、一个 flex:1 1 auto（基础高度=内容），
+   结果报警卡几乎吃掉整个剩余空间，实时监测卡被压到只剩设备名那一行，
+   下面的温湿度数值被压成 0 高度看不到。 */
+body.page-fixed-list.page-home .wsy-content > .wsy-card.home-realtime {
+    flex: 0 0 auto;
+    margin-bottom: 14px;
+}
+
+/* 用 flex 等分而不是 grid：5 个正好一行，设备少于 5 个时也能铺满不空列 */
+body.page-fixed-list.page-home .wsy-device-grid {
+    display: flex;
+    gap: 12px;
+}
+
+body.page-fixed-list.page-home .wsy-device {
+    flex: 1 1 0;
+    min-width: 0;                   /* 允许收缩，否则长设备名会把卡片撑宽 */
+}
+
+/* 卡片内部压紧一些，横向 5 列时数值才放得下 */
+body.page-fixed-list.page-home .wsy-device-head {
+    padding: 10px 12px;
+}
+
+body.page-fixed-list.page-home .wsy-device-name {
+    font-size: 13px;
+}
+
+body.page-fixed-list.page-home .wsy-device-sub {
+    font-size: 11.5px;
+    margin-top: 2px;
+}
+
+body.page-fixed-list.page-home .wsy-device-body {
+    padding: 8px 10px 10px;
+    gap: 6px;
+    align-content: start;
+}
+
+body.page-fixed-list.page-home .wsy-metric {
+    padding: 6px 8px;
+}
+
+body.page-fixed-list.page-home .wsy-metric-name {
+    font-size: 11px;
+}
+
+body.page-fixed-list.page-home .wsy-metric-value {
+    font-size: 17px;
+    line-height: 1.25;
+}
+
+/* =========================================================
+   首页：系统健康条（原来的 5 张大卡片压成一行）
+   ========================================================= */
+.wsy-health-bar {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    flex-wrap: wrap;
+    padding: 11px 16px;
+    background: var(--wsy-card-bg);
+    border: 1px solid var(--wsy-border);
+    border-radius: 10px;
+    margin-bottom: 16px;
+    box-shadow: var(--wsy-shadow);
+}
+
+.wsy-health-title {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--wsy-muted);
+    padding-right: 16px;
+    border-right: 1px solid var(--wsy-border);
+}
+
+.wsy-health-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12.5px;
+    color: var(--wsy-text);
+    cursor: default;
+}
+
+.wsy-health-item .wsy-health-hint {
+    font-size: 11.5px;
+    color: var(--wsy-muted);
+}
+
+.wsy-health-item .wsy-health-state {
+    font-weight: 600;
+}
+
+
+
+/* 首页实时卡片：紧凑版（高度砍半，6 台一屏） */
+.wsy-device-grid.compact .wsy-device-body {
+    padding: 10px 14px;
+}
+
+.wsy-device-grid.compact .wsy-metric-value {
+    font-size: 19px;
+}
+
+/* 离线设备在卡片里的占位，比 ** 更清楚 */
+.wsy-device-offline {
+    font-size: 13px;
+    color: var(--wsy-muted);
+    padding: 6px 0;
+}
+
+
+/* =========================================================
+   设备管理（台账）
+   ---------------------------------------------------------
+   这一块只服务设备列表页与编辑页：
+     .wsy-menu*        行操作「更多」下拉
+     .wsy-bulkbar      勾选后浮出的批量操作条
+     .wsy-reading      表格里的当前读数单元
+     .wsy-cell-*       设备单元格主副行
+     .wsy-form-actions 编辑页底部粘性动作条
+     .wsy-collapse     可折叠的次要配置区
+   颜色一律走 --wsy-* 变量，深浅两套主题自动跟随。
+   ========================================================= */
+
+/* ---------- 行操作下拉菜单 ---------- */
+
+/*
+ * 菜单挂在 body 上、用 position:fixed 定位。
+ * 为什么不做成 td 里的 absolute 下拉：列表外层是 overflow:auto 的滚动容器，
+ * 最后几行的菜单会被裁掉（看不见也点不到）。fixed + JS 计算坐标没这个问题。
+ */
+.wsy-menu-wrap {
+    position: relative;
+    display: inline-block;
+}
+
+.wsy-menu-btn {
+    width: 26px;
+    height: 26px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border: 1px solid var(--wsy-border);
+    border-radius: 6px;
+    background: var(--wsy-card-bg);
+    color: var(--wsy-muted);
+    font-size: 14px;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.wsy-menu-btn:hover {
+    background: var(--wsy-hover-bg);
+    color: var(--wsy-text);
+}
+
+.wsy-menu {
+    display: none;
+    position: fixed;
+    min-width: 136px;
+    padding: 4px;
+    background: var(--wsy-card-bg);
+    border: 1px solid var(--wsy-border);
+    border-radius: 8px;
+    box-shadow: var(--wsy-shadow-lg);
+    z-index: 400;
+}
+
+.wsy-menu.show {
+    display: block;
+}
+
+.wsy-menu button {
+    display: block;
+    width: 100%;
+    padding: 7px 10px;
+    border: 0;
+    border-radius: 6px;
+    background: none;
+    text-align: left;
+    font-size: 13px;
+    color: var(--wsy-text);
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.wsy-menu button:hover {
+    background: var(--wsy-hover-bg);
+    color: var(--wsy-primary);
+}
+
+.wsy-menu button.danger {
+    color: var(--wsy-danger);
+}
+
+.wsy-menu button.danger:hover {
+    background: var(--wsy-tint-red);
+    color: var(--wsy-danger);
+}
+
+.wsy-menu .wsy-menu-sep {
+    height: 1px;
+    margin: 4px 6px;
+    background: var(--wsy-border);
+}
+
+/* ---------- 批量操作条 ---------- */
+
+.wsy-bulkbar {
+    display: none;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 14px;
+    margin-bottom: 12px;
+    border: 1px solid var(--wsy-primary);
+    border-radius: 8px;
+    background: var(--wsy-tint-blue);
+    font-size: 13px;
+    color: var(--wsy-text);
+}
+
+.wsy-bulkbar.show {
+    display: flex;
+}
+
+.wsy-bulkbar .wsy-bulkbar-count {
+    font-weight: 600;
+    color: var(--wsy-primary);
+}
+
+.wsy-bulkbar .wsy-bulkbar-actions {
+    margin-left: auto;
+    display: flex;
+    gap: 8px;
+}
+
+/* ---------- 表格里的当前读数 ---------- */
+
+.wsy-reading {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+    white-space: nowrap;
+}
+
+.wsy-reading .wsy-reading-item {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 2px;
+}
+
+.wsy-reading .wsy-reading-label {
+    font-size: 11px;
+    color: var(--wsy-text-dim);
+    margin-right: 2px;
+}
+
+.wsy-reading .wsy-reading-num {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--wsy-text);
+    font-variant-numeric: tabular-nums;
+}
+
+.wsy-reading .wsy-reading-unit {
+    font-size: 11px;
+    color: var(--wsy-text-dim);
+}
+
+.wsy-reading.is-stale .wsy-reading-num {
+    color: var(--wsy-text-dim);
+    font-weight: 500;
+}
+
+.wsy-reading-time {
+    font-size: 11.5px;
+    color: var(--wsy-text-dim);
+    margin-top: 2px;
+}
+
+/* ---------- 设备单元格 ---------- */
+
+.wsy-cell-main {
+    font-size: 13.5px;
+    color: var(--wsy-text);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+
+.wsy-cell-sub {
+    font-size: 11.5px;
+    color: var(--wsy-text-dim);
+    margin-top: 2px;
+}
+
+.wsy-cell-no {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 12px;
+    color: var(--wsy-primary);
+    background: var(--wsy-tint-blue);
+    border-radius: 4px;
+    padding: 1px 6px;
+}
+
+/* 表头里的排序/说明小字 */
+.wsy-th-note {
+    font-size: 11px;
+    font-weight: 400;
+    color: var(--wsy-text-dim);
+    margin-left: 4px;
+}
+
+/* ---------- 编辑页：底部粘性动作条 ---------- */
+
+.wsy-form-actions {
+    position: sticky;
+    bottom: 0;
+    z-index: 60;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 16px;
+    background: var(--wsy-card-bg);
+    border: 1px solid var(--wsy-border);
+    border-radius: 10px;
+    box-shadow: var(--wsy-shadow-lg);
+}
+
+.wsy-form-actions .wsy-form-actions-hint {
+    font-size: 12px;
+    color: var(--wsy-muted);
+    margin-left: auto;
+    text-align: right;
+    line-height: 1.5;
+}
+
+/* ---------- 编辑页：可折叠的次要配置 ---------- */
+
+.wsy-collapse-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+    user-select: none;
+}
+
+.wsy-collapse-head .wsy-collapse-arrow {
+    transition: transform .15s ease;
+    color: var(--wsy-muted);
+    font-size: 12px;
+}
+
+.wsy-collapse.is-open .wsy-collapse-head .wsy-collapse-arrow {
+    transform: rotate(90deg);
+}
+
+.wsy-collapse-body {
+    display: none;
+}
+
+.wsy-collapse.is-open .wsy-collapse-body {
+    display: block;
+}
+
+/* ---------- 编辑页：诊断结果条 ---------- */
+
+.wsy-result {
+    display: none;
+    align-items: flex-start;
+    gap: 8px;
+    margin-top: 12px;
+    padding: 10px 12px;
+    border: 1px solid var(--wsy-border);
+    border-left: 3px solid var(--wsy-primary);
+    border-radius: 6px;
+    background: var(--wsy-soft-bg);
+    font-size: 12.5px;
+    line-height: 1.65;
+    color: var(--wsy-text-soft);
+    word-break: break-all;
+}
+
+.wsy-result.show {
+    display: flex;
+}
+
+.wsy-result.ok {
+    border-left-color: var(--wsy-success);
+    background: var(--wsy-tint-green);
+    color: var(--wsy-text);
+}
+
+.wsy-result.err {
+    border-left-color: var(--wsy-danger);
+    background: var(--wsy-tint-red);
+    color: var(--wsy-text);
+}
+
+.wsy-result i {
+    flex: 0 0 auto;
+    margin-top: 1px;
+}
+
+/* ---------- 编辑页：当前读数 ---------- */
+
+.wsy-now {
+    display: flex;
+    align-items: center;
+    gap: 22px;
+    flex-wrap: wrap;
+}
+
+.wsy-now-item {
+    min-width: 92px;
+}
+
+.wsy-now-label {
+    font-size: 11.5px;
+    color: var(--wsy-muted);
+}
+
+.wsy-now-value {
+    font-size: 22px;
+    font-weight: 700;
+    line-height: 1.2;
+    color: var(--wsy-text);
+    font-variant-numeric: tabular-nums;
+}
+
+.wsy-now-value small {
+    font-size: 12px;
+    font-weight: 400;
+    color: var(--wsy-text-dim);
+    margin-left: 2px;
+}
+
+.wsy-now-meta {
+    font-size: 11.5px;
+    color: var(--wsy-text-dim);
+    margin-left: auto;
+    text-align: right;
+}
+
+
+/* =========================================================
+   设备管理 · 视觉层（v2）
+   ---------------------------------------------------------
+   为什么重做：第一版是"Bootstrap 表格 + 几个统计卡"，能用但没有产品感——
+   统计卡每张右侧一大片空白、表格里设备名和编号一个字号、读数散着摆放、
+   蓝色描边按钮和白底图标按钮混搭。这里换成：
+     .wsy-overview*   状态概览条（一张卡、5 段、竖线分隔，不留空）
+     .wsy-ledger*     台账表格（表头轻、行高 60、读数成块、离线行降对比）
+     .wsy-chipswitch  筛选用的胶囊开关（替代裸复选框）
+     .wsy-page-head   编辑页页头（不套卡片）
+     .wsy-panel*      读数面板（大数字）
+     .wsy-grid-2      两列表单网格
+   ========================================================= */
+
+/* ---------- 状态概览条 ---------- */
+
+.wsy-overview {
+    display: flex;
+    align-items: stretch;
+    background: var(--wsy-card-bg);
+    border: 1px solid var(--wsy-border);
+    border-radius: 10px;
+    box-shadow: var(--wsy-shadow);
+    margin-bottom: 14px;
+    overflow: hidden;
+}
+
+.wsy-overview-item {
+    flex: 1 1 0;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    padding: 14px 18px;
+    position: relative;
+}
+
+.wsy-overview-item + .wsy-overview-item::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 20%;
+    bottom: 20%;
+    width: 1px;
+    background: var(--wsy-border);
+}
+
+.wsy-overview-item.is-link {
+    cursor: pointer;
+    text-decoration: none;
+    color: inherit;
+}
+
+.wsy-overview-item.is-link:hover {
+    background: var(--wsy-hover-bg);
+}
+
+.wsy-overview-icon {
+    width: 34px;
+    height: 34px;
+    flex: 0 0 34px;
+    border-radius: 9px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+}
+
+.wsy-overview-icon.blue { background: var(--wsy-tint-blue); color: var(--wsy-primary); }
+.wsy-overview-icon.green { background: var(--wsy-tint-green); color: var(--wsy-success); }
+.wsy-overview-icon.red { background: var(--wsy-tint-red); color: var(--wsy-danger); }
+.wsy-overview-icon.amber { background: var(--wsy-tint-amber); color: var(--wsy-warn); }
+.wsy-overview-icon.gray { background: var(--wsy-tint-gray); color: var(--wsy-muted); }
+
+.wsy-overview-meta {
+    min-width: 0;
+}
+
+.wsy-overview-value {
+    font-size: 21px;
+    font-weight: 700;
+    line-height: 1.15;
+    letter-spacing: -.02em;
+    font-variant-numeric: tabular-nums;
+    color: var(--wsy-text);
+}
+
+.wsy-overview-value small {
+    font-size: 11.5px;
+    font-weight: 500;
+    color: var(--wsy-text-dim);
+    letter-spacing: 0;
+    margin-left: 4px;
+}
+
+.wsy-overview-label {
+    font-size: 12px;
+    color: var(--wsy-muted);
+    margin-top: 2px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+@media (max-width: 992px) {
+    .wsy-overview {
+        flex-wrap: wrap;
+    }
+
+    .wsy-overview-item {
+        flex: 1 1 45%;
+    }
+
+    .wsy-overview-item + .wsy-overview-item::before {
+        display: none;
+    }
+}
+
+/* ---------- 筛选：胶囊开关 ---------- */
+
+.wsy-chipswitch {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 31px;
+    padding: 0 11px;
+    border: 1px solid var(--wsy-border);
+    border-radius: 16px;
+    background: var(--wsy-card-bg);
+    font-size: 12.5px;
+    color: var(--wsy-text-soft);
+    cursor: pointer;
+    user-select: none;
+    transition: background .12s ease, border-color .12s ease, color .12s ease;
+}
+
+.wsy-chipswitch input {
+    width: 0;
+    height: 0;
+    margin: 0;
+    opacity: 0;
+    position: absolute;
+    pointer-events: none;
+}
+
+.wsy-chipswitch:hover {
+    border-color: var(--wsy-primary);
+    color: var(--wsy-primary);
+}
+
+.wsy-chipswitch.is-on {
+    background: var(--wsy-tint-blue);
+    border-color: var(--wsy-primary);
+    color: var(--wsy-primary);
+    font-weight: 600;
+}
+
+/* ---------- 台账表格 ---------- */
+
+.wsy-ledger thead th {
+    padding: 10px 14px;
+    font-size: 11.5px;
+    font-weight: 600;
+    letter-spacing: .3px;
+    color: var(--wsy-text-dim);
+    background: var(--wsy-table-head-bg);
+    border-bottom: 1px solid var(--wsy-border);
+    white-space: nowrap;
+}
+
+.wsy-ledger tbody td {
+    padding: 11px 14px;
+    vertical-align: middle;
+    border-bottom: 1px solid var(--wsy-border);
+}
+
+.wsy-ledger tbody tr:last-child td {
+    border-bottom: 0;
+}
+
+.wsy-ledger tbody tr:hover {
+    background: var(--wsy-hover-bg);
+}
+
+/* 离线行整体降一档对比度：一眼能扫出"这些不是活的"，但不影响读字 */
+.wsy-ledger tbody tr.is-offline .wsy-ledger-name {
+    color: var(--wsy-text-soft);
+}
+
+.wsy-ledger tbody tr.is-offline .wsy-reading-block {
+    opacity: .78;
+}
+
+/* 设备单元格 */
+.wsy-ledger-name {
+    font-size: 13.5px;
+    font-weight: 500;
+    color: var(--wsy-text);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    line-height: 1.35;
+}
+
+.wsy-ledger-no {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 11.5px;
+    font-weight: 500;
+    color: var(--wsy-primary);
+    background: var(--wsy-tint-blue);
+    border-radius: 4px;
+    padding: 1px 5px;
+    flex: 0 0 auto;
+}
+
+.wsy-ledger-addr {
+    font-size: 11.5px;
+    color: var(--wsy-text-dim);
+    margin-top: 3px;
+    line-height: 1.35;
+}
+
+/* 读数：标签在上、数字在下，两块并排；比"温度 22.4℃ 湿度 60.0 %RH"一行糊着强读 */
+.wsy-reading-block {
+    display: flex;
+    gap: 20px;
+}
+
+.wsy-rb {
+    min-width: 58px;
+}
+
+.wsy-rb-label {
+    font-size: 10.5px;
+    color: var(--wsy-text-dim);
+    line-height: 1.2;
+    letter-spacing: .3px;
+}
+
+.wsy-rb-value {
+    font-size: 17px;
+    font-weight: 650;
+    line-height: 1.3;
+    color: var(--wsy-text);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -.01em;
+    white-space: nowrap;
+}
+
+.wsy-rb-value i {
+    font-style: normal;
+    font-size: 10.5px;
+    font-weight: 400;
+    color: var(--wsy-text-dim);
+    margin-left: 1px;
+}
+
+.wsy-rb-time {
+    font-size: 10.5px;
+    color: var(--wsy-text-dim);
+    margin-top: 3px;
+    font-variant-numeric: tabular-nums;
+}
+
+.wsy-rb-empty {
+    font-size: 12px;
+    color: var(--wsy-text-dim);
+}
+
+/* 限值 / 补偿 */
+.wsy-limit-line {
+    font-size: 12.5px;
+    color: var(--wsy-text-soft);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.wsy-limit-sub {
+    font-size: 11px;
+    color: var(--wsy-text-dim);
+    margin-top: 3px;
+    font-variant-numeric: tabular-nums;
+}
+
+/* 在线列 */
+.wsy-online-cell {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    align-items: flex-start;
+}
+
+.wsy-online-time {
+    font-size: 10.5px;
+    color: var(--wsy-text-dim);
+    font-variant-numeric: tabular-nums;
+}
+
+/* 操作列：文字动作 + 图标菜单，不用描边按钮堆在一起 */
+.wsy-row-actions {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+}
+
+.wsy-act {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    padding: 4px 9px;
+    border: 0;
+    border-radius: 6px;
+    background: none;
+    font-size: 12.5px;
+    color: var(--wsy-primary);
+    text-decoration: none;
+    cursor: pointer;
+    white-space: nowrap;
+    line-height: 1.4;
+}
+
+.wsy-act:hover {
+    background: var(--wsy-tint-blue);
+    color: var(--wsy-primary);
+}
+
+.wsy-act.muted {
+    color: var(--wsy-muted);
+}
+
+/* ---------- 编辑页：页头 ---------- */
+
+.wsy-page-head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 14px;
+    flex-wrap: wrap;
+}
+
+.wsy-page-back {
+    width: 32px;
+    height: 32px;
+    flex: 0 0 32px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid var(--wsy-border);
+    border-radius: 8px;
+    background: var(--wsy-card-bg);
+    color: var(--wsy-text-soft);
+    text-decoration: none;
+    font-size: 15px;
+}
+
+.wsy-page-back:hover {
+    background: var(--wsy-hover-bg);
+    color: var(--wsy-text);
+}
+
+.wsy-page-title {
+    font-size: 18px;
+    font-weight: 650;
+    letter-spacing: -.01em;
+    color: var(--wsy-text);
+    margin: 0;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    min-width: 0;
+}
+
+.wsy-page-head-actions {
+    margin-left: auto;
+    display: flex;
+    gap: 8px;
+    align-items: center;
+}
+
+/* ---------- 编辑页：读数面板 ---------- */
+
+.wsy-panel {
+    display: flex;
+    align-items: center;
+    gap: 30px;
+    flex-wrap: wrap;
+}
+
+.wsy-panel-block {
+    min-width: 96px;
+}
+
+.wsy-panel-label {
+    font-size: 11.5px;
+    color: var(--wsy-text-dim);
+    letter-spacing: .3px;
+    margin-bottom: 2px;
+}
+
+.wsy-panel-value {
+    font-size: 32px;
+    font-weight: 700;
+    line-height: 1.1;
+    letter-spacing: -.025em;
+    font-variant-numeric: tabular-nums;
+    color: var(--wsy-text);
+}
+
+.wsy-panel-value i {
+    font-style: normal;
+    font-size: 13px;
+    font-weight: 400;
+    color: var(--wsy-text-dim);
+    margin-left: 3px;
+    letter-spacing: 0;
+}
+
+.wsy-panel-divider {
+    width: 1px;
+    align-self: stretch;
+    min-height: 48px;
+    background: var(--wsy-border);
+}
+
+.wsy-panel-meta {
+    display: flex;
+    gap: 26px;
+    flex-wrap: wrap;
+    font-size: 12.5px;
+    color: var(--wsy-text-soft);
+}
+
+.wsy-panel-meta .k {
+    font-size: 11.5px;
+    color: var(--wsy-text-dim);
+    margin-bottom: 2px;
+}
+
+.wsy-panel-meta .v {
+    font-variant-numeric: tabular-nums;
+}
+
+/* ---------- 编辑页：两列表单网格 ---------- */
+
+.wsy-grid-2 {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px 18px;
+}
+
+.wsy-grid-3 {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px 18px;
+}
+
+@media (max-width: 900px) {
+    .wsy-grid-2,
+    .wsy-grid-3 {
+        grid-template-columns: 1fr;
+    }
+}
+
+/* 网格里的字段：标签在上、控件在下，宽度撑满 */
+.wsy-grid-field {
+    min-width: 0;
+}
+
+.wsy-grid-field > .wsy-form-label {
+    display: block;
+    text-align: left;
+    flex: none;
+    margin-bottom: 4px;
+}
+
+.wsy-grid-field .form-control,
+.wsy-grid-field .form-select {
+    width: 100%;
+}
+
+/* 指标表格输入框宽度统一，避免有的宽有的窄 */
+.wsy-metric-table .col-num .form-control {
+    width: 84px;
+    margin: 0 auto;
+    text-align: center;
+}
+
+/* ---------- 台账表格 v3 微调 ---------- */
+
+/*
+ * table-layout: fixed 才能真的控住列宽。
+ * auto 布局下浏览器按内容分配，设备列会被长名字撑开，
+ * 右边的读数/限值列被压窄，整行看起来"左重右轻"。
+ */
+.wsy-ledger {
+    table-layout: fixed;
+    width: 100%;
+}
+
+.wsy-ledger tbody td {
+    overflow: hidden;
+}
+
+/* 设备名过长用省略号，不要撑破列宽 */
+.wsy-ledger-name > span:not(.wsy-ledger-no):not(.wsy-tag) {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    min-width: 0;
+}
+
+/* 编号做成等宽灰字：蓝色小方块一多就花，抢设备名的注意力 */
+.wsy-ledger-no {
+    color: var(--wsy-text-soft);
+    background: var(--wsy-tint-gray);
+    font-weight: 500;
+}
+
+/* 读数标签提一档，别让"温度/湿度"淡到看不见 */
+.wsy-rb-label {
+    font-size: 11px;
+    color: var(--wsy-muted);
+    letter-spacing: 0;
+}
+
+.wsy-rb + .wsy-rb {
+    margin-left: 2px;
+}
+
+.wsy-reading-block {
+    gap: 22px;
+}
+
+/* 表头再压一档对比，和内容行拉开 */
+.wsy-ledger thead th {
+    background: var(--wsy-soft-bg);
+    border-bottom: 1px solid var(--wsy-border);
+    padding-top: 11px;
+    padding-bottom: 11px;
+}
+
+/* 操作列的竖点按钮：比横三点更像"更多"，点击区域也更正 */
+.wsy-act.icon-only {
+    padding: 4px 7px;
+    font-size: 14px;
+    line-height: 1;
+    color: var(--wsy-muted);
+}
+
+.wsy-act.icon-only:hover {
+    color: var(--wsy-primary);
+    background: var(--wsy-tint-blue);
+}
+
+/* ---------- 编辑页 v3 微调 ---------- */
+
+/* 指标表格不再横贯整屏：三个数字列定宽，指标列吃剩余，
+   否则 1440 分辨率下"指标"列能宽到 600px，右边一排输入框孤零零 */
+.wsy-metric-table {
+    table-layout: fixed;
+}
+
+.wsy-metric-table th:nth-child(1),
+.wsy-metric-table td:nth-child(1) {
+    width: 64px;
+}
+
+.wsy-metric-table th:nth-child(3),
+.wsy-metric-table td:nth-child(3) {
+    width: 88px;
+}
+
+.wsy-metric-table th.col-num,
+.wsy-metric-table td.col-num {
+    width: 132px;
+}
+
+.wsy-metric-table .col-num .form-control {
+    width: 104px;
+}
+
+/* 底部动作条是 sticky，内容最下方留一点空，滚到底时不至于贴太紧 */
+#deviceForm {
+    padding-bottom: 10px;
+}
+
+/* 字段提示文字不折行撑高整行 */
+.wsy-grid-field .wsy-form-tip {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/*
+ * 设备列定宽。table-layout:fixed 下没有声明宽度的列会吃掉全部剩余空间，
+ * 实测设备列被撑到 490px（占整行 41%），右边读数/限值被压窄，
+ * 看起来就是"左边一大块空白、右边挤成一团"。
+ */
+.wsy-ledger .col-device {
+    width: 318px;
+}
+
+/* 窄屏时不硬撑，让表格自己横向滚动 */
+@media (max-width: 1280px) {
+    .wsy-ledger .col-device {
+        width: 260px;
+    }
+}
+
+/* ---------- 最后一轮：指标表列宽铺满、动作条留间隙 ---------- */
+
+/*
+ * 指标表在 1440 下总宽 860，而"指标"这一列内容很短（温度 temp），
+ * 剩下的宽度全堆在它身上，右边三个输入框像被推到角落里。
+ * 把数字列加宽、启用列收窄，让每一列都有实际内容撑住。
+ */
+.wsy-metric-table th:nth-child(1),
+.wsy-metric-table td:nth-child(1) {
+    width: 56px;
+}
+
+.wsy-metric-table th:nth-child(2),
+.wsy-metric-table td:nth-child(2) {
+    width: 246px;
+}
+
+.wsy-metric-table th:nth-child(3),
+.wsy-metric-table td:nth-child(3) {
+    width: 84px;
+}
+
+.wsy-metric-table th.col-num,
+.wsy-metric-table td.col-num {
+    width: 158px;
+}
+
+.wsy-metric-table .col-num .form-control {
+    width: 116px;
+}
+
+/* 动作条贴底时留 8px 缝，不直接压在内容上 */
+.wsy-form-actions {
+    bottom: 8px;
+}
+
+#deviceForm {
+    padding-bottom: 18px;
+}

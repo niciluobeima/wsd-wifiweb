@@ -1,0 +1,706 @@
+@model Wsd.Common.DtoModel.DeviceEditModel
+@using Wsd.Common.DtoModel
+@{
+    var isNew = ViewBag.IsNew == true;
+    ViewBag.Title = isNew ? "新增设备" : "编辑设备";
+
+    var areas = ViewBag.Areas as List<AreaView> ?? new List<AreaView>();
+    var intervalOptions = ViewBag.IntervalOptions as List<int> ?? new List<int> { 1, 5, 10, 15, 30, 60 };
+    var modelOptions = ViewBag.Models as List<DeviceModelView> ?? new List<DeviceModelView>();
+    var metricDict = ViewBag.MetricDict as List<MetricOptionView> ?? new List<MetricOptionView>();
+    var metricRows = Model.Metrics ?? new List<DeviceMetricEditModel>();
+
+    var device = ViewBag.Device as Wsd.Domain.Entitys.Monitor.MON_Device;
+    var realtime = ViewBag.Realtime as RealtimeRow;
+
+    var metricMap = new Dictionary<int, MetricOptionView>();
+    foreach (var m in metricDict) { metricMap[m.Id] = m; }
+
+    object measuredObj = ViewBag.MeasuredInterval;
+    string measuredText = measuredObj == null ? "—" : measuredObj.ToString() + " 分钟";
+    bool isRtu = Model.Protocol == Wsd.Common.Const.WsdConst.ProtocolModbusRtu;
+
+    int offlineMinutes = ViewBag.OfflineMinutes == null ? 15 : (int)ViewBag.OfflineMinutes;
+    int onlineWindow = Math.Max(offlineMinutes, Model.IntervalMinutes * 2);
+    bool online = device != null && device.LastOnlineTime.HasValue
+                  && device.LastOnlineTime.Value >= DateTime.Now.AddMinutes(-onlineWindow);
+    bool pending = device != null && device.ParamsDirty == 1;
+
+    string uplinkText = Model.UplinkMode == Wsd.Common.Const.WsdConst.UplinkReport
+        ? "屏主动上报"
+        : (Model.UplinkMode == Wsd.Common.Const.WsdConst.UplinkBoth ? "轮询 + 上报" : "平台轮询");
+
+    // 「采集与通信」默认收起（配一次就不动的字段），但有两种情况要展开：
+    // 新建设备（还没配过），以及选了轮询却没填 IP（不展开就看不到问题在哪）
+    bool commOpen = isNew
+                    || (Model.UplinkMode != Wsd.Common.Const.WsdConst.UplinkReport && string.IsNullOrWhiteSpace(Model.IpAddress));
+
+    bool hasReading = realtime != null && (realtime.TempValue.HasValue || realtime.HumiValue.HasValue);
+    string tempText = hasReading && realtime.TempValue.HasValue ? realtime.TempValue.Value.ToString("0.0") : "--";
+    string humiText = hasReading && realtime.HumiValue.HasValue ? realtime.HumiValue.Value.ToString("0.0") : "--";
+    string collectText = realtime != null && realtime.CollectTime.HasValue
+        ? realtime.CollectTime.Value.ToString("yyyy-MM-dd HH:mm:ss")
+        : "—";
+    string lastOnlineText = device != null && device.LastOnlineTime.HasValue
+        ? device.LastOnlineTime.Value.ToString("MM-dd HH:mm")
+        : "从未上报";
+}
+
+<form id="deviceForm" autocomplete="off">
+    <input type="hidden" id="deviceId" value="@Model.Id" />
+    @* 打开页面这一刻的设备版本戳，保存时回传。服务端和不一致就拒绝——
+       防止浏览器后退回来的旧表单把新改的名称/参数静默覆盖掉 *@
+    <input type="hidden" id="rowStamp" value="@Model.RowStamp" />
+
+    @* ============ 页头 ============ *@
+    <div class="wsy-page-head">
+        <a class="wsy-page-back" href="/Device/Index" title="返回设备列表"><i class="bi bi-arrow-left"></i></a>
+        <h2 class="wsy-page-title">
+            <span>@(isNew ? "新增设备" : Model.DeviceName)</span>
+            @if (!isNew)
+            {
+                <span class="wsy-ledger-no">@Model.DeviceNo</span>
+                if (online)
+                {
+                    <span class="wsy-tag green"><span class="wsy-dot online"></span>在线</span>
+                }
+                else
+                {
+                    <span class="wsy-tag gray"><span class="wsy-dot offline"></span>离线</span>
+                }
+                if (Model.Status != 1)
+                {
+                    <span class="wsy-tag gray">已停用</span>
+                }
+                if (pending)
+                {
+                    <span class="wsy-tag amber" title="档案里的上下限/补偿改过，还没成功写到屏上">待下发</span>
+                }
+            }
+            else
+            {
+                <span class="wsy-tag blue">新建</span>
+            }
+        </h2>
+        <div class="wsy-page-head-actions">
+            @if (!isNew)
+            {
+                <a class="btn btn-sm btn-outline-secondary" href="/Command/Index?deviceId=@Model.Id">
+                    <i class="bi bi-clock-history me-1"></i>下发记录
+                </a>
+            }
+        </div>
+    </div>
+
+    @* ============ 当前读数 + 读一次 ============ *@
+    @if (!isNew)
+    {
+        <div class="wsy-card">
+            <div class="wsy-card-body">
+                <div class="wsy-panel">
+                    <div class="wsy-panel-block">
+                        <div class="wsy-panel-label">当前温度</div>
+                        <div class="wsy-panel-value"><span data-role="temp">@tempText</span><i>℃</i></div>
+                    </div>
+                    <div class="wsy-panel-block">
+                        <div class="wsy-panel-label">当前湿度</div>
+                        <div class="wsy-panel-value"><span data-role="humi">@humiText</span><i>%RH</i></div>
+                    </div>
+
+                    <div class="wsy-panel-divider"></div>
+
+                    <div class="wsy-panel-meta">
+                        <div>
+                            <div class="k">采集时间</div>
+                            <div class="v" data-role="ctime">@collectText</div>
+                        </div>
+                        <div>
+                            <div class="k">最后上报</div>
+                            <div class="v">@lastOnlineText</div>
+                        </div>
+                        <div>
+                            <div class="k">数据来源</div>
+                            <div class="v">@uplinkText · @Model.IntervalMinutes 分钟</div>
+                        </div>
+                    </div>
+
+                    <button type="button" class="btn btn-sm btn-outline-primary" id="btnPoll" style="margin-left:auto;">
+                        <i class="bi bi-arrow-repeat me-1"></i>读一次
+                    </button>
+                </div>
+
+                <div class="wsy-result" id="diagResult">
+                    <i class="bi bi-info-circle-fill"></i>
+                    <div id="diagResultText"></div>
+                </div>
+            </div>
+        </div>
+    }
+
+    @* ============ 基本信息 ============ *@
+    <div class="wsy-card">
+        <div class="wsy-card-head">
+            <h3 class="wsy-card-title"><i class="bi bi-card-text"></i>基本信息</h3>
+            <span class="wsy-th-note">只改平台档案，不写设备</span>
+        </div>
+        <div class="wsy-card-body">
+            <div class="wsy-grid-3" style="grid-template-columns:164px minmax(0,1.15fr) minmax(0,1fr);">
+                <div class="wsy-grid-field">
+                    <label class="wsy-form-label">设备编号 <span class="req">*</span></label>
+                    <input type="text" class="form-control" id="deviceNo" value="@Model.DeviceNo" placeholder="如 1" />
+                    <div class="wsy-form-tip">报文里的 BN，定了别改</div>
+                </div>
+                <div class="wsy-grid-field">
+                    <label class="wsy-form-label">设备名称 <span class="req">*</span></label>
+                    <input type="text" class="form-control" id="deviceName" value="@Model.DeviceName" autocomplete="off" placeholder="如 一车间东侧温湿度" />
+                    <div class="wsy-form-tip">列表、看板、导出都用这个名字</div>
+                </div>
+                <div class="wsy-grid-field">
+                    <label class="wsy-form-label">设备型号 <span class="req">*</span></label>
+                    <select class="form-select" id="modelId">
+                        @if (modelOptions.Count == 0)
+                        {
+                            <option value="0">（还没有型号，请先到「设备型号」新增）</option>
+                        }
+                        @foreach (var item in modelOptions)
+                        {
+                            <option value="@item.Id" @(Model.ModelId == item.Id ? "selected" : "")>
+                                @item.ModelName@(string.IsNullOrEmpty(item.ModelCode) ? "" : " · " + item.ModelCode)
+                            </option>
+                        }
+                    </select>
+                    <div class="wsy-form-tip">型号决定下面能配哪些指标</div>
+                </div>
+            </div>
+
+            <div class="wsy-grid-3" style="margin-top:14px;">
+                <div class="wsy-grid-field">
+                    <label class="wsy-form-label">所属区域</label>
+                    <select class="form-select" id="areaId">
+                        <option value="">未分区</option>
+                        @foreach (var area in areas)
+                        {
+                            <option value="@area.Id" @(Model.AreaId == area.Id ? "selected" : "")>@area.AreaName</option>
+                        }
+                    </select>
+                </div>
+                <div class="wsy-grid-field">
+                    <label class="wsy-form-label">安装位置</label>
+                    <input type="text" class="form-control" id="installAddress" value="@Model.InstallAddress" placeholder="如 一车间东侧立柱" />
+                </div>
+                <div class="wsy-grid-field">
+                    <label class="wsy-form-label">安装日期</label>
+                    <input type="date" class="form-control" id="installDate"
+                           value="@(Model.InstallDate.HasValue ? Model.InstallDate.Value.ToString("yyyy-MM-dd") : "")" />
+                </div>
+            </div>
+
+            <div class="wsy-grid-3" style="margin-top:14px;grid-template-columns:150px minmax(0,1fr) minmax(0,1fr);">
+                <div class="wsy-grid-field">
+                    <label class="wsy-form-label">启用状态</label>
+                    <select class="form-select" id="status">
+                        <option value="1" @(Model.Status == 1 ? "selected" : "")>启用</option>
+                        <option value="0" @(Model.Status == 0 ? "selected" : "")>停用</option>
+                    </select>
+                    <div class="wsy-form-tip">停用后不再轮询</div>
+                </div>
+                <div class="wsy-grid-field" style="grid-column:span 2;">
+                    <label class="wsy-form-label">备注</label>
+                    <input type="text" class="form-control" id="remark" value="@Model.Remark" placeholder="如安装位置变更、检修记录" />
+                </div>
+            </div>
+        </div>
+    </div>
+
+    @* ============ 监测指标与阈值 ============ *@
+    <div class="wsy-card">
+        <div class="wsy-card-head">
+            <h3 class="wsy-card-title"><i class="bi bi-list-check"></i>监测指标与阈值</h3>
+            <div style="display:flex;align-items:center;gap:12px;">
+                <span class="wsy-th-note">勾选本设备实际启用的指标，并设置阈值</span>
+                <button type="button" class="wsy-link-btn" id="btnCheckAll">全选</button>
+                <button type="button" class="wsy-link-btn" id="btnUncheckAll">全不选</button>
+            </div>
+        </div>
+        <div class="wsy-card-body p-0">
+            @if (metricRows.Count == 0)
+            {
+                <div class="wsy-empty"><i class="bi bi-inbox"></i>该型号还没有配置可测指标，请先到「设备型号」里勾选</div>
+            }
+            else
+            {
+                <table class="wsy-metric-table">
+                    <thead>
+                        <tr>
+                            <th class="col-check">启用</th>
+                            <th>指标</th>
+                            <th style="width:76px;">单位</th>
+                            <th class="col-num">下限</th>
+                            <th class="col-num">上限</th>
+                            <th class="col-num">补偿值</th>
+                        </tr>
+                    </thead>
+                    <tbody id="metricBody">
+                        @foreach (var row in metricRows)
+                        {
+                            MetricOptionView metric;
+                            if (!metricMap.TryGetValue(row.MetricId, out metric)) { continue; }
+
+                            <tr data-metric-id="@row.MetricId">
+                                <td class="col-check">
+                                    <input type="checkbox" class="m-enabled" @(row.Enabled ? "checked" : "") />
+                                </td>
+                                <td>
+                                    <span class="wsy-metric-name">@metric.MetricName</span>
+                                    <span class="wsy-metric-code">@metric.MetricCode</span>
+                                </td>
+                                <td>@metric.Unit</td>
+                                <td class="col-num">
+                                    <input type="number" step="0.1" class="form-control m-min"
+                                           value="@(row.MinValue.HasValue ? row.MinValue.Value.ToString("0.0") : "")" />
+                                </td>
+                                <td class="col-num">
+                                    <input type="number" step="0.1" class="form-control m-max"
+                                           value="@(row.MaxValue.HasValue ? row.MaxValue.Value.ToString("0.0") : "")" />
+                                </td>
+                                <td class="col-num">
+                                    <input type="number" step="0.1" class="form-control m-offset" value="@row.OffsetValue.ToString("0.0")" />
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+                <div style="padding:10px 16px 14px;">
+                    <div class="wsy-note">
+                        <i class="bi bi-info-circle-fill"></i>
+                        <div>
+                            <strong>阈值与补偿填在这里，但要另外点「保存并下发」才会写进设备</strong>（「保存」只改平台档案）。<br />
+                            屏显示值 = 采集值 + 补偿。例：屏显示 25.0、标准表 25.5 → 温度补偿填 <strong>+0.5</strong>，值域 -99.9 ~ 99.9。<br />
+                            <strong>上下限写进屏后，由屏自己判断超限并驱动声光报警</strong>；平台不显示报警，只把每次采集的数值和当时的超限情况记进历史。
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+
+    @* ============ 采集与通信（次要配置，默认收起） ============ *@
+    <div class="wsy-card wsy-collapse @(commOpen ? "is-open" : "")" id="commCollapse">
+        <div class="wsy-card-head">
+            <h3 class="wsy-card-title wsy-collapse-head" id="commToggle">
+                <i class="bi bi-chevron-right wsy-collapse-arrow"></i>
+                <i class="bi bi-diagram-3"></i>
+                <span>采集与通信</span>
+                <span class="wsy-th-note">
+                    @uplinkText · @Model.IntervalMinutes 分钟
+                    @if (!string.IsNullOrWhiteSpace(Model.IpAddress))
+                    {
+                        @:· @Model.IpAddress:@Model.Port
+                    }
+                </span>
+            </h3>
+        </div>
+        <div class="wsy-card-body wsy-collapse-body">
+            <div class="wsy-note" style="margin-top:0;">
+                <i class="bi bi-info-circle-fill"></i>
+                <div>
+                    DR164 模块自身的 <strong>IP、端口、工作模式、串口参数</strong>请用 <strong>USR-M0 配置工具</strong>设置，平台改不了硬件；<br />
+                    这里只填与模块一致的地址，供「平台轮询」和「直连下发」使用。平台不会扫描或自动发现设备。
+                </div>
+            </div>
+
+            <div class="wsy-grid-3">
+                <div class="wsy-grid-field" id="fieldUplink">
+                    <label class="wsy-form-label">数据来源</label>
+                    <select class="form-select" id="uplinkMode">
+                        <option value="1" @(Model.UplinkMode == 1 ? "selected" : "")>屏主动上报</option>
+                        <option value="2" @(Model.UplinkMode == 2 ? "selected" : "")>平台轮询</option>
+                        <option value="3" @(Model.UplinkMode == 3 ? "selected" : "")>两者都开</option>
+                    </select>
+                    <div class="wsy-form-tip">轮询读 0/1 号；下发只写 2~7 号</div>
+                </div>
+                <div class="wsy-grid-field">
+                    <label class="wsy-form-label">采集间隔</label>
+                    <select class="form-select" id="intervalMinutes">
+                        @foreach (var minutes in intervalOptions)
+                        {
+                            <option value="@minutes" @(Model.IntervalMinutes == minutes ? "selected" : "")>@minutes 分钟</option>
+                        }
+                    </select>
+                    <div class="wsy-form-tip">上限 60，保证数据密度 ≤1 小时</div>
+                </div>
+                <div class="wsy-grid-field">
+                    <label class="wsy-form-label">实测间隔</label>
+                    <input type="text" class="form-control" id="measuredInterval" value="@measuredText" readonly style="background:var(--wsy-soft-bg);" />
+                    <div class="wsy-form-tip">按最近数据到达间隔自动测算</div>
+                </div>
+            </div>
+
+            <div class="wsy-grid-3" style="margin-top:14px;grid-template-columns:minmax(0,1.1fr) minmax(0,1.3fr) 120px 130px;">
+                <div class="wsy-grid-field" id="fieldProtocol">
+                    <label class="wsy-form-label">通信协议</label>
+                    <select class="form-select" id="protocol">
+                        <option value="2" @(!isRtu ? "selected" : "")>Modbus TCP（网关模式）</option>
+                        <option value="3" @(isRtu ? "selected" : "")>Modbus RTU（透传模式）</option>
+                    </select>
+                </div>
+                <div class="wsy-grid-field" id="fieldIp">
+                    <label class="wsy-form-label">设备 IP</label>
+                    <div class="input-group">
+                        <input type="text" class="form-control" id="ipAddress" value="@Model.IpAddress" placeholder="如 192.168.1.101" />
+                        <button class="btn btn-outline-secondary" type="button" id="btnTest">测试</button>
+                    </div>
+                </div>
+                <div class="wsy-grid-field" id="fieldPort">
+                    <label class="wsy-form-label">端口</label>
+                    <input type="number" class="form-control" id="port" value="@Model.Port" placeholder="8000" />
+                </div>
+                <div class="wsy-grid-field" id="fieldSlave">
+                    <label class="wsy-form-label">从站地址</label>
+                    <input type="number" class="form-control" id="slaveId" value="@Model.SlaveId" min="0" max="255" />
+                </div>
+            </div>
+
+            <div class="wsy-note" id="connHint" style="display:none;margin:2px 0 0;">
+                <i class="bi bi-exclamation-circle-fill"></i>
+                <div>
+                    当前数据来源为「屏主动上报」：<strong>平台不会主动去连它</strong>，上面的协议、IP、端口、从站不参与轮询，
+                    已暂时置灰（值保留，切回「平台轮询」即可继续用）。<br />
+                    这种模式下要下发参数，只能等现场网关来取指令，或改用「平台轮询」。
+                </div>
+            </div>
+        </div>
+    </div>
+
+    @* ============ 底部动作条 ============ *@
+    <div class="wsy-form-actions">
+        <button type="button" class="btn btn-primary" id="btnSave"><i class="bi bi-check2 me-1"></i>保存</button>
+        @if (!isNew)
+        {
+            <button type="button" class="btn btn-outline-primary" id="btnPush"><i class="bi bi-send me-1"></i>保存并下发</button>
+        }
+        <a class="btn btn-outline-secondary" href="/Device/Index">取消</a>
+        <div class="wsy-form-actions-hint">
+            「保存」只改平台档案 · 「保存并下发」才会把上下限/补偿写进设备
+        </div>
+    </div>
+</form>
+
+@section scripts {
+    <script>
+        (function () {
+            var protocolSelect = document.getElementById('protocol');
+            var uplinkModeSelect = document.getElementById('uplinkMode');
+            var connHint = document.getElementById('connHint');
+            var btnTest = document.getElementById('btnTest');
+            var isNew = @(isNew ? "true" : "false");
+            var deviceId = document.getElementById('deviceId').value || '0';
+
+            /* ==================== 折叠：采集与通信 ==================== */
+
+            var collapse = document.getElementById('commCollapse');
+            document.getElementById('commToggle').addEventListener('click', function () {
+                collapse.classList.toggle('is-open');
+            });
+
+            /* ==================== 数据来源联动 ==================== */
+
+            var connFields = [
+                { box: document.getElementById('fieldProtocol'), control: protocolSelect },
+                { box: document.getElementById('fieldIp'), control: document.getElementById('ipAddress') },
+                { box: document.getElementById('fieldPort'), control: document.getElementById('port') },
+                { box: document.getElementById('fieldSlave'), control: document.getElementById('slaveId') }
+            ];
+
+            function syncConnFields() {
+                var passive = uplinkModeSelect.value === '1';
+
+                for (var i = 0; i < connFields.length; i++) {
+                    if (connFields[i].control) connFields[i].control.disabled = passive;
+                    if (connFields[i].box) connFields[i].box.classList.toggle('wsy-dim', passive);
+                }
+
+                if (btnTest) btnTest.disabled = passive;
+                if (connHint) connHint.style.display = passive ? 'flex' : 'none';
+            }
+
+            uplinkModeSelect.addEventListener('change', syncConnFields);
+            syncConnFields();
+
+            /* ==================== 诊断结果 ==================== */
+
+            var resultBox = document.getElementById('diagResult');
+            var resultText = document.getElementById('diagResultText');
+
+            function showResult(ok, text) {
+                if (!resultBox) return;
+                resultText.textContent = text;
+                resultBox.className = 'wsy-result show ' + (ok ? 'ok' : 'err');
+                resultBox.querySelector('i').className = ok ? 'bi bi-check-circle-fill' : 'bi bi-exclamation-triangle-fill';
+            }
+
+            /* 把读到的值写回读数面板，避免"面板显示 60.2、结果说 60.0" */
+            function applyReading(data) {
+                if (!data) return;
+                var tempEl = document.querySelector('[data-role="temp"]');
+                var humiEl = document.querySelector('[data-role="humi"]');
+                var timeEl = document.querySelector('[data-role="ctime"]');
+
+                if (tempEl && data.temp !== null && data.temp !== undefined) {
+                    tempEl.textContent = Number(data.temp).toFixed(1);
+                }
+                if (humiEl && data.humi !== null && data.humi !== undefined) {
+                    humiEl.textContent = Number(data.humi).toFixed(1);
+                }
+                if (timeEl && data.collectTime) {
+                    timeEl.textContent = data.collectTime;
+                }
+            }
+
+            /* ==================== 测试连接 ==================== */
+
+            if (btnTest) {
+                btnTest.addEventListener('click', function () {
+                    var ip = document.getElementById('ipAddress').value.trim();
+                    var port = document.getElementById('port').value || 8000;
+
+                    if (!ip) { wsy.error('请先填写设备 IP'); return; }
+
+                    var btn = this;
+                    btn.disabled = true;
+                    btn.textContent = '测试中…';
+                    showResult(true, '正在连接 ' + ip + ':' + port + ' …');
+
+                    wsy.post('/Device/TestConnection', { ip: ip, port: port }).then(function (res) {
+                        btn.disabled = false;
+                        btn.textContent = '测试';
+                        showResult(res.code === 0, res.message);
+                    }).catch(function () {
+                        btn.disabled = false;
+                        btn.textContent = '测试';
+                        showResult(false, '测试失败：网络异常');
+                    });
+                });
+            }
+
+            /* ==================== 读一次 ==================== */
+
+            var btnPoll = document.getElementById('btnPoll');
+            var polling = false;
+
+            if (btnPoll) {
+                btnPoll.addEventListener('click', function () {
+                    if (polling || isNew) return;
+                    polling = true;
+
+                    var btn = this;
+                    btn.disabled = true;
+                    showResult(true, '正在读取设备寄存器…');
+
+                    wsy.post('/Device/PollOnce', { id: deviceId }).then(function (res) {
+                        polling = false;
+                        btn.disabled = false;
+                        showResult(res.code === 0, res.message);
+                        if (res.code === 0) applyReading(res.data);
+                    }).catch(function (err) {
+                        polling = false;
+                        btn.disabled = false;
+                        showResult(false, '读取失败：' + (err.message || '网络异常'));
+                    });
+                });
+            }
+
+            /* ==================== 指标全选 / 全不选 ==================== */
+
+            var checkAll = document.getElementById('btnCheckAll');
+            var uncheckAll = document.getElementById('btnUncheckAll');
+
+            if (checkAll) {
+                checkAll.addEventListener('click', function () {
+                    document.querySelectorAll('.m-enabled').forEach(function (c) { c.checked = true; });
+                });
+            }
+
+            if (uncheckAll) {
+                uncheckAll.addEventListener('click', function () {
+                    document.querySelectorAll('.m-enabled').forEach(function (c) { c.checked = false; });
+                });
+            }
+
+            /* ==================== 收集指标行 ==================== */
+
+            function collectMetrics(payload) {
+                var rows = document.querySelectorAll('#metricBody tr');
+                var index = 0;
+
+                for (var i = 0; i < rows.length; i++) {
+                    var row = rows[i];
+                    var metricId = parseInt(row.getAttribute('data-metric-id'), 10);
+                    if (!metricId) continue;
+
+                    var enabled = row.querySelector('.m-enabled');
+                    var min = row.querySelector('.m-min');
+                    var max = row.querySelector('.m-max');
+                    var offset = row.querySelector('.m-offset');
+
+                    // 用 Metrics[0].MinValue 这种索引键，MVC 才能绑成 List<>
+                    var prefix = 'Metrics[' + index + '].';
+                    payload[prefix + 'MetricId'] = metricId;
+                    payload[prefix + 'Enabled'] = enabled && enabled.checked ? 'true' : 'false';
+                    payload[prefix + 'MinValue'] = min ? min.value : '';
+                    payload[prefix + 'MaxValue'] = max ? max.value : '';
+                    payload[prefix + 'OffsetValue'] = offset && offset.value !== '' ? offset.value : '0';
+                    // 指标不再有"是否报警"开关：报警是屏自己的事，平台只下发上下限和补偿
+                    payload[prefix + 'AlarmEnabled'] = 'true';
+
+                    index++;
+                }
+            }
+
+            /* ==================== 组装 + 校验（保存和下发共用一套） ==================== */
+
+            function buildPayload() {
+                var payload = {
+                    Id: document.getElementById('deviceId').value || 0,
+                    RowStamp: document.getElementById('rowStamp').value || '',
+                    DeviceNo: document.getElementById('deviceNo').value.trim(),
+                    DeviceName: document.getElementById('deviceName').value.trim(),
+                    ModelId: document.getElementById('modelId').value || '',
+                    AreaId: document.getElementById('areaId').value,
+                    InstallAddress: document.getElementById('installAddress').value.trim(),
+                    InstallDate: document.getElementById('installDate').value,
+                    Protocol: document.getElementById('protocol').value,
+                    UplinkMode: document.getElementById('uplinkMode').value,
+                    IpAddress: document.getElementById('ipAddress').value.trim(),
+                    Port: document.getElementById('port').value || 8000,
+                    SlaveId: document.getElementById('slaveId').value || 1,
+                    IntervalMinutes: document.getElementById('intervalMinutes').value,
+                    AlarmEnabled: 1,
+                    Status: document.getElementById('status').value,
+                    Remark: document.getElementById('remark').value.trim()
+                };
+
+                collectMetrics(payload);
+
+                if (!payload.DeviceNo) { wsy.error('请填写设备编号'); return null; }
+                if (!payload.DeviceName) { wsy.error('请填写设备名称'); return null; }
+                if (!payload.ModelId) { wsy.error('请选择设备型号'); return null; }
+
+                // 启用的指标必须填上下限，否则预警没法判定
+                var rows = document.querySelectorAll('#metricBody tr');
+                for (var i = 0; i < rows.length; i++) {
+                    var enabled = rows[i].querySelector('.m-enabled');
+                    if (!enabled || !enabled.checked) continue;
+
+                    var min = rows[i].querySelector('.m-min').value;
+                    var max = rows[i].querySelector('.m-max').value;
+
+                    if (min === '' || max === '') {
+                        wsy.error('启用的指标必须填下限和上限：' + rows[i].querySelector('.wsy-metric-name').textContent);
+                        return null;
+                    }
+                    if (parseFloat(min) >= parseFloat(max)) {
+                        wsy.error(rows[i].querySelector('.wsy-metric-name').textContent + '的下限必须小于上限');
+                        return null;
+                    }
+                }
+
+                return payload;
+            }
+
+            function setBusy(btn, busy, html) {
+                btn.disabled = busy;
+                btn.innerHTML = busy
+                    ? '<span class="spinner-border spinner-border-sm me-1"></span>' + html
+                    : html;
+            }
+
+            function applyNewStamp(res) {
+                if (res.data && res.data.rowStamp) {
+                    document.getElementById('rowStamp').value = res.data.rowStamp;
+                }
+            }
+
+            /* ==================== 保存：只写平台档案，不碰设备 ==================== */
+
+            var saved = false;
+
+            document.getElementById('btnSave').addEventListener('click', function () {
+                if (saved) return;
+
+                var payload = buildPayload();
+                if (!payload) return;
+
+                var btn = this;
+                var idle = '<i class="bi bi-check2 me-1"></i>保存';
+                setBusy(btn, true, '保存中…');
+
+                wsy.post('/Device/Save', payload).then(function (res) {
+                    setBusy(btn, false, idle);
+
+                    if (res.code === 0) {
+                        saved = true;
+                        wsy.ok(res.message);
+                        applyNewStamp(res);
+                        setTimeout(function () {
+                            // 用 replace 而不是 href：不留历史记录，
+                            // 否则用户按「后退」会从浏览器缓存里恢复出旧表单
+                            window.location.replace((res.data && res.data.redirect) || '/Device/Index');
+                        }, 1200);
+                    } else {
+                        wsy.error(res.message);
+                    }
+                }).catch(function () { setBusy(btn, false, idle); });
+            });
+
+            /* ==================== 保存并下发 ==================== */
+
+            var pushBtn = document.getElementById('btnPush');
+            var pushing = false;
+
+            if (pushBtn) {
+                pushBtn.addEventListener('click', function () {
+                    if (pushing || saved) return;
+
+                    var payload = buildPayload();
+                    if (!payload) return;
+
+                    var id = payload.Id || deviceId;
+                    var btn = this;
+                    var idle = '<i class="bi bi-send me-1"></i>保存并下发';
+                    pushing = true;
+                    setBusy(btn, true, '下发中…');
+                    showResult(true, '正在保存档案并写入设备寄存器…');
+
+                    wsy.post('/Device/Save', payload).then(function (saveRes) {
+                        if (saveRes.code !== 0) {
+                            pushing = false;
+                            setBusy(btn, false, idle);
+                            wsy.error(saveRes.message);
+                            showResult(false, saveRes.message);
+                            return;
+                        }
+
+                        applyNewStamp(saveRes);
+
+                        wsy.post('/Device/PushToDevice', { id: id }).then(function (pushRes) {
+                            pushing = false;
+                            setBusy(btn, false, idle);
+                            showResult(pushRes.code === 0, pushRes.message);
+                            if (pushRes.code === 0) { wsy.ok(pushRes.message); }
+                            else { wsy.error(pushRes.message); }
+                        }).catch(function () {
+                            pushing = false;
+                            setBusy(btn, false, idle);
+                            showResult(false, '下发请求失败：网络异常');
+                        });
+                    }).catch(function () {
+                        pushing = false;
+                        setBusy(btn, false, idle);
+                        showResult(false, '保存失败：网络异常');
+                    });
+                });
+            }
+        })();
+    </script>
+}

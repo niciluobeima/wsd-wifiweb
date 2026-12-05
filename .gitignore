@@ -1,0 +1,16 @@
+# 编译输出
+[Bb]in/
+[Oo]bj/
+.vs/
+*.user
+*.suo
+
+# NuGet 还原产物（体积大，clone 后 nuget restore 即可）
+packages/
+
+# 浏览器自动化测试缓存
+.playwright-cli/
+
+# 运行期
+Wsd.Web/App_Data/logs/
+*.log

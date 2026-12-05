@@ -1,0 +1,130 @@
+@{
+    Layout = null;
+    string systemName = ViewBag.SystemName as string;
+    if (string.IsNullOrEmpty(systemName)) { systemName = "温湿度在线监控平台"; }
+    string returnUrl = ViewBag.ReturnUrl as string ?? "/Home/Index";
+}
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>登录 - @systemName</title>
+    <link href="~/Content/lib/bootstrap.min.css" rel="stylesheet" />
+    <link href="~/Content/lib/icons/bootstrap-icons.min.css" rel="stylesheet" />
+    <link href="~/Content/css/site.css" rel="stylesheet" />
+</head>
+<body>
+    <div class="wsy-login-page">
+        <div class="wsy-login-box">
+            <div class="wsy-login-logo">
+                <div style="font-size:40px;color:var(--wsy-primary);line-height:1;">
+                    <i class="bi bi-thermometer-half"></i>
+                </div>
+                <h1 style="font-size:20px;font-weight:600;margin:12px 0 6px;">@systemName</h1>
+                <p style="font-size:13px;color:var(--wsy-muted);margin:0;">局域网内任意电脑浏览器访问，无需安装客户端</p>
+            </div>
+
+            <form id="loginForm" autocomplete="off">
+                <input type="hidden" id="returnUrl" value="@returnUrl" />
+
+                <div class="mb-3">
+                    <label class="form-label" style="font-size:13px;">登录账号</label>
+                    <div class="input-group">
+                        <span class="input-group-text"><i class="bi bi-person"></i></span>
+                        <input type="text" class="form-control" id="userName" placeholder="请输入账号" autofocus />
+                    </div>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label" style="font-size:13px;">登录密码</label>
+                    <div class="input-group">
+                        <span class="input-group-text"><i class="bi bi-lock"></i></span>
+                        <input type="password" class="form-control" id="password" placeholder="请输入密码" />
+                        <button class="btn btn-outline-secondary" type="button" id="togglePwd" tabindex="-1">
+                            <i class="bi bi-eye"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <div id="loginError" class="mb-3" style="display:none;color:#dc2626;font-size:13px;"></div>
+
+                <button type="submit" class="btn btn-primary w-100" id="btnLogin" style="height:42px;">
+                    <i class="bi bi-box-arrow-in-right me-1"></i>登 录
+                </button>
+            </form>
+
+            <div style="margin-top:22px;padding-top:14px;border-top:1px solid var(--wsy-border);font-size:12px;color:var(--wsy-muted);line-height:1.8;">
+                <div><i class="bi bi-info-circle me-1"></i>默认账号 admin，初始密码 admin123（登录后请立即修改）</div>
+                <div><i class="bi bi-shield-check me-1"></i>同一账号连续 5 次输错将锁定 10 分钟</div>
+            </div>
+        </div>
+    </div>
+
+    <script src="~/Content/lib/bootstrap.bundle.min.js"></script>
+    <script>
+        (function () {
+            var form = document.getElementById('loginForm');
+            var errorBox = document.getElementById('loginError');
+            var btn = document.getElementById('btnLogin');
+
+            document.getElementById('togglePwd').addEventListener('click', function () {
+                var input = document.getElementById('password');
+                var icon = this.querySelector('i');
+                if (input.type === 'password') {
+                    input.type = 'text';
+                    icon.className = 'bi bi-eye-slash';
+                } else {
+                    input.type = 'password';
+                    icon.className = 'bi bi-eye';
+                }
+            });
+
+            function showError(message) {
+                errorBox.textContent = message;
+                errorBox.style.display = 'block';
+            }
+
+            form.addEventListener('submit', function (event) {
+                event.preventDefault();
+
+                var userName = document.getElementById('userName').value.trim();
+                var password = document.getElementById('password').value;
+
+                if (!userName) { showError('请输入登录账号'); return; }
+                if (!password) { showError('请输入登录密码'); return; }
+
+                errorBox.style.display = 'none';
+                btn.disabled = true;
+                btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>登录中…';
+
+                var body = new URLSearchParams();
+                body.append('userName', userName);
+                body.append('password', password);
+                body.append('returnUrl', document.getElementById('returnUrl').value);
+
+                fetch('/Account/Login', {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8' },
+                    body: body.toString()
+                }).then(function (response) {
+                    return response.json();
+                }).then(function (res) {
+                    if (res && res.code === 0) {
+                        window.location.href = (res.data && res.data.redirect) || '/Home/Index';
+                        return;
+                    }
+                    btn.disabled = false;
+                    btn.innerHTML = '<i class="bi bi-box-arrow-in-right me-1"></i>登 录';
+                    showError((res && res.message) || '登录失败，请重试');
+                }).catch(function () {
+                    btn.disabled = false;
+                    btn.innerHTML = '<i class="bi bi-box-arrow-in-right me-1"></i>登 录';
+                    showError('网络异常，请检查服务器是否正常运行');
+                });
+            });
+        })();
+    </script>
+</body>
+</html>

@@ -1,0 +1,187 @@
+@using Wsd.Common.DtoModel
+@using Wsd.Common.Result
+@{
+    ViewBag.Title = "下发记录";
+    var data = ViewBag.Data as PagedResult<CommandListView> ?? new PagedResult<CommandListView>();
+    var devices = ViewBag.Devices as List<KeyValuePair<int, string>> ?? new List<KeyValuePair<int, string>>();
+    int? deviceId = ViewBag.DeviceId as int?;
+    int pendingCount = ViewBag.PendingCount == null ? 0 : (int)ViewBag.PendingCount;
+
+    var baseQuery = "/Command/Index?1=1" + (deviceId.HasValue ? "&deviceId=" + deviceId.Value : "");
+}
+
+<div class="wsy-card">
+    <div class="wsy-card-body">
+        <form method="get" action="/Command/Index" class="wsy-filter" style="align-items:flex-end;">
+            <div style="flex:1 1 260px;">
+                <label class="form-label" style="font-size:12.5px;color:var(--wsy-muted);margin-bottom:3px;">设备</label>
+                <select class="form-select form-select-sm" name="deviceId">
+                    <option value="">全部设备</option>
+                    @foreach (var device in devices)
+                    {
+                        <option value="@device.Key" @(deviceId == device.Key ? "selected" : "")>@device.Value</option>
+                    }
+                </select>
+            </div>
+            <div>
+                <button class="btn btn-sm btn-primary" type="submit"><i class="bi bi-search me-1"></i>查询</button>
+                <a class="btn btn-sm btn-outline-secondary" href="/Command/Index">重置</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="wsy-card">
+    <div class="wsy-card-head">
+        <h3 class="wsy-card-title"><i class="bi bi-send"></i>下发指令记录</h3>
+        <span style="font-size:12.5px;color:var(--wsy-muted);">
+            共 @data.Total 条 · 当前排队待取走 <strong style="color:@(pendingCount > 0 ? "#dc2626" : "inherit");">@pendingCount</strong> 条
+        </span>
+    </div>
+    <div class="wsy-card-body p-0">
+        <div style="padding:12px 16px;font-size:12.5px;color:var(--wsy-muted);background:var(--wsy-soft-bg);border-bottom:1px solid var(--wsy-border);">
+            <div style="margin-bottom:4px;">
+                <strong>通道一（平台直连）</strong>：设备配了 IP 且「参数配置 → 允许平台直连下发」打开时，
+                保存设备或调校完成后平台会立刻连设备（TCP 端口见设备）把参数写进去，并校验设备回包。
+            </div>
+            <div>
+                <strong>通道二（网关取指令）</strong>：设备在 485 后面时，现场网关调
+                <code>GET /api/Command/Pending?bn=设备编号</code> 取走指令，按返回的 <code>frame</code>（AA55）
+                或 <code>writes</code>（Modbus，先写 29 号写保护）执行，再 <code>POST /api/Command/Ack</code> 回执。
+            </div>
+        </div>
+
+        @if (data.Items.Count == 0)
+        {
+            <div class="wsy-empty"><i class="bi bi-inbox"></i>还没有下发记录。在「设备管理」里改上下限或做一次调校就会生成。</div>
+        }
+        else
+        {
+            <div style="overflow:auto;">
+                <table class="wsy-table">
+                    <thead>
+                        <tr>
+                            <th>创建时间</th>
+                            <th>设备</th>
+                            <th>指令类型</th>
+                            <th>协议</th>
+                            <th>参数</th>
+                            <th>状态</th>
+                            <th>取走 / 回执时间</th>
+                            <th>回执信息</th>
+                            <th style="width:90px;">操作</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var cmd in data.Items)
+                        {
+                            <tr>
+                                <td style="white-space:nowrap;">@cmd.CreateTime.ToString("MM-dd HH:mm:ss")</td>
+                                <td>
+                                    <div>@cmd.DeviceName</div>
+                                    <div style="font-size:11.5px;color:var(--wsy-text-dim);">@cmd.DeviceNo</div>
+                                </td>
+                                <td style="white-space:nowrap;">@cmd.CmdTypeText</td>
+                                <td>
+                                    @if (cmd.Protocol == 1)
+                                    {
+                                        <span class="wsy-tag blue">AA55</span>
+                                    }
+                                    else if (cmd.Protocol == 2)
+                                    {
+                                        <span class="wsy-tag gray">Modbus</span>
+                                    }
+                                    else
+                                    {
+                                        <span>—</span>
+                                    }
+                                </td>
+                                <td style="max-width:360px;font-size:12px;color:var(--wsy-muted);" title="@cmd.Payload">@cmd.Summary</td>
+                                <td>
+                                    @if (cmd.Status == 0)
+                                    {
+                                        <span class="wsy-tag amber">待下发</span>
+                                    }
+                                    else if (cmd.Status == 1)
+                                    {
+                                        <span class="wsy-tag blue">已取走</span>
+                                    }
+                                    else if (cmd.Status == 2)
+                                    {
+                                        <span class="wsy-tag green">成功</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="wsy-tag red">失败</span>
+                                    }
+                                </td>
+                                <td style="font-size:12px;color:var(--wsy-muted);white-space:nowrap;">
+                                    @(cmd.SendTime.HasValue ? cmd.SendTime.Value.ToString("MM-dd HH:mm") : "—")
+                                    @if (cmd.AckTime.HasValue)
+                                    {
+                                        <span> / @cmd.AckTime.Value.ToString("MM-dd HH:mm")</span>
+                                    }
+                                </td>
+                                <td style="font-size:12px;color:var(--wsy-muted);">@cmd.AckMessage</td>
+                                <td>
+                                    @if (ViewBag.CanWrite == true)
+                                    {
+                                        <button class="wsy-link-btn btn-push" data-id="@cmd.Id" data-device="@cmd.DeviceId">下发</button>
+                                        if (cmd.Status != 0)
+                                        {
+                                            <button class="wsy-link-btn btn-resend" data-id="@cmd.Id">重发</button>
+                                        }
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="wsy-pager">
+                <span>第 @data.PageIndex / @(data.PageCount == 0 ? 1 : data.PageCount) 页，共 @data.Total 条</span>
+                <div class="wsy-pager-btns">
+                    <a class="btn btn-sm btn-outline-secondary @(data.PageIndex <= 1 ? "disabled" : "")" href="@(baseQuery)&pageIndex=@(data.PageIndex - 1)">上一页</a>
+                    <a class="btn btn-sm btn-outline-secondary @(data.PageIndex >= data.PageCount ? "disabled" : "")" href="@(baseQuery)&pageIndex=@(data.PageIndex + 1)">下一页</a>
+                </div>
+            </div>
+        }
+    </div>
+</div>
+
+@section scripts {
+    <script>
+        document.getElementById('btnPushNow').addEventListener('click', function () {
+            var btn = this;
+            btn.disabled = true;
+            wsy.post('/Command/PushNow', {}).then(function (res) {
+                btn.disabled = false;
+                if (res.code === 0) { wsy.ok(res.message); setTimeout(function () { location.reload(); }, 1200); }
+                else { wsy.error(res.message); }
+            }).catch(function () { btn.disabled = false; });
+        });
+
+        document.querySelectorAll('.btn-push').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                var id = btn.getAttribute('data-device');
+                wsy.post('/Command/PushNow', { deviceId: id }).then(function (res) {
+                    if (res.code === 0) { wsy.ok(res.message); setTimeout(function () { location.reload(); }, 1200); }
+                    else { wsy.error(res.message); }
+                });
+            });
+        });
+
+        document.querySelectorAll('.btn-resend').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                var id = btn.getAttribute('data-id');
+                wsy.confirm('确定把这条指令重新排入下发队列吗？', function () {
+                    wsy.post('/Command/Resend', { id: id }).then(function (res) {
+                        if (res.code === 0) { wsy.ok(res.message); setTimeout(function () { location.reload(); }, 700); }
+                        else { wsy.error(res.message); }
+                    });
+                });
+            });
+        });
+    </script>
+}

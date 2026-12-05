@@ -1,0 +1,241 @@
+@using Wsd.Common.DtoModel
+@{
+    ViewBag.Title = "设备型号";
+    var models = ViewBag.Models as List<DeviceModelView> ?? new List<DeviceModelView>();
+    var metrics = ViewBag.Metrics as List<MetricOptionView> ?? new List<MetricOptionView>();
+    bool canWrite = ViewBag.CanWrite == true;
+}
+
+<div class="wsy-card">
+    <div class="wsy-card-head">
+        <h3 class="wsy-card-title"><i class="bi bi-tags"></i>设备型号</h3>
+        <div style="display:flex;align-items:center;gap:12px;">
+            <span style="font-size:12px;color:var(--wsy-muted);">型号决定了设备能测哪些指标</span>
+            @if (canWrite)
+            {
+                <button class="btn btn-sm btn-primary" id="btnAdd"><i class="bi bi-plus-lg me-1"></i>新增型号</button>
+            }
+        </div>
+    </div>
+    <div class="wsy-card-body p-0">
+        @if (models.Count == 0)
+        {
+            <div class="wsy-empty"><i class="bi bi-inbox"></i>还没有型号，先建一个（如「温湿度看板 · WSD-TH200」）</div>
+        }
+        else
+        {
+            <table class="wsy-table">
+                <thead>
+                    <tr>
+                        <th>型号名称</th>
+                        <th>型号</th>
+                        <th>品牌</th>
+                        <th>可测指标</th>
+                        <th>设备数</th>
+                        <th style="width:80px;">状态</th>
+                        <th style="width:120px;">操作</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in models)
+                    {
+                        string metricAttr = string.Join(",", item.MetricIds);
+                        string metricText = string.IsNullOrEmpty(item.MetricNames) ? "—" : item.MetricNames;
+                        <tr>
+                            <td>@item.ModelName</td>
+                            <td style="color:var(--wsy-primary);font-size:12.5px;">@item.ModelCode</td>
+                            <td>@item.Brand</td>
+                            <td>@metricText</td>
+                            <td>@item.DeviceCount 台</td>
+                            <td>
+                                @if (item.Status == 1)
+                                {
+                                    <span class="wsy-tag green">启用</span>
+                                }
+                                else
+                                {
+                                    <span class="wsy-tag gray">停用</span>
+                                }
+                            </td>
+                            <td>
+                                @if (canWrite)
+                                {
+                                    <button class="wsy-link-btn btn-edit"
+                                            data-id="@item.Id"
+                                            data-name="@item.ModelName"
+                                            data-code="@item.ModelCode"
+                                            data-brand="@item.Brand"
+                                            data-status="@item.Status"
+                                            data-remark="@item.Remark"
+                                            data-metrics="@metricAttr">编辑</button>
+                                    <button class="wsy-link-btn danger btn-del"
+                                            data-id="@item.Id"
+                                            data-name="@item.ModelName"
+                                            data-count="@item.DeviceCount">删除</button>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
+    </div>
+</div>
+
+<div class="modal fade" id="modelModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="modelModalTitle">新增型号</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="modelId" value="0" />
+
+                <div class="wsy-form-row">
+                    <div style="flex:1;">
+                        <label class="wsy-form-label">型号名称 <span style="color:#dc2626;">*</span></label>
+                        <input type="text" class="form-control" id="modelName" placeholder="如 温湿度看板" />
+                    </div>
+                    <div style="flex:1;">
+                        <label class="wsy-form-label">型号编码</label>
+                        <input type="text" class="form-control" id="modelCode" placeholder="如 WSD-TH200" />
+                        <div class="wsy-form-tip">与设备上丝印一致，可空</div>
+                    </div>
+                </div>
+
+                <div class="wsy-form-row">
+                    <div style="flex:1;">
+                        <label class="wsy-form-label">品牌 / 厂商</label>
+                        <input type="text" class="form-control" id="modelBrand" placeholder="如 自有" />
+                    </div>
+                    <div style="flex:0 0 160px;">
+                        <label class="wsy-form-label">状态</label>
+                        <select class="form-select" id="modelStatus">
+                            <option value="1">启用</option>
+                            <option value="0">停用</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="mb-2">
+                    <label class="wsy-form-label">可测指标 <span style="color:#dc2626;">*</span></label>
+                    <div class="wsy-metric-picker">
+                        @foreach (var metric in metrics)
+                        {
+                            <label class="wsy-check">
+                                <input type="checkbox" class="metric-check" value="@metric.Id" />
+                                <span>@metric.MetricName <small style="color:var(--wsy-muted);">@metric.Unit</small></span>
+                            </label>
+                        }
+                    </div>
+                    <div class="wsy-form-tip">勾了哪些，建设备选这个型号时就会出现哪几行阈值配置</div>
+                </div>
+
+                <div>
+                    <label class="wsy-form-label">备注</label>
+                    <input type="text" class="form-control" id="modelRemark" />
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-outline-secondary" data-bs-dismiss="modal">取消</button>
+                <button class="btn btn-primary" id="btnSaveModel">保存</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section scripts {
+    <script>
+        var modal = new bootstrap.Modal(document.getElementById('modelModal'));
+
+        function clearChecks() {
+            document.querySelectorAll('.metric-check').forEach(function (c) { c.checked = false; });
+        }
+
+        function openModal(id, name, code, brand, status, remark, metricIds) {
+            document.getElementById('modelId').value = id;
+            document.getElementById('modelName').value = name || '';
+            document.getElementById('modelCode').value = code || '';
+            document.getElementById('modelBrand').value = brand || '';
+            document.getElementById('modelStatus').value = status || '1';
+            document.getElementById('modelRemark').value = remark || '';
+
+            clearChecks();
+            var ids = (metricIds || '').split(',');
+            document.querySelectorAll('.metric-check').forEach(function (c) {
+                if (ids.indexOf(c.value) >= 0) c.checked = true;
+            });
+
+            document.getElementById('modelModalTitle').textContent = id > 0 ? '编辑型号' : '新增型号';
+            modal.show();
+        }
+
+        var addBtn = document.getElementById('btnAdd');
+        if (addBtn) {
+            addBtn.addEventListener('click', function () {
+                // 新增时默认勾上全部指标：现在只有温湿度，少点一次
+                openModal(0, '', '', '', '1', '', '');
+                document.querySelectorAll('.metric-check').forEach(function (c) { c.checked = true; });
+            });
+        }
+
+        document.querySelectorAll('.btn-edit').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                openModal(btn.getAttribute('data-id'), btn.getAttribute('data-name'),
+                          btn.getAttribute('data-code'), btn.getAttribute('data-brand'),
+                          btn.getAttribute('data-status'), btn.getAttribute('data-remark'),
+                          btn.getAttribute('data-metrics'));
+            });
+        });
+
+        document.querySelectorAll('.btn-del').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                var count = parseInt(btn.getAttribute('data-count') || '0', 10);
+                var tip = '确定删除型号「' + btn.getAttribute('data-name') + '」吗？';
+                if (count > 0) tip += '\n（注意：还有 ' + count + ' 台设备在用，有引用时系统会拒绝删除）';
+
+                wsy.confirm(tip, function () {
+                    wsy.post('/DeviceModel/Delete', { id: btn.getAttribute('data-id') }).then(function (res) {
+                        if (res.code === 0) { wsy.ok(res.message); setTimeout(function () { location.reload(); }, 700); }
+                        else { wsy.error(res.message); }
+                    });
+                });
+            });
+        });
+
+        document.getElementById('btnSaveModel').addEventListener('click', function () {
+            var metricIds = [];
+            document.querySelectorAll('.metric-check:checked').forEach(function (c) {
+                metricIds.push(parseInt(c.value, 10));
+            });
+
+            var payload = {
+                Id: document.getElementById('modelId').value,
+                ModelName: document.getElementById('modelName').value.trim(),
+                ModelCode: document.getElementById('modelCode').value.trim(),
+                Brand: document.getElementById('modelBrand').value.trim(),
+                Status: document.getElementById('modelStatus').value,
+                Remark: document.getElementById('modelRemark').value.trim(),
+                MetricIds: metricIds
+            };
+
+            if (!payload.ModelName) { wsy.error('请填写型号名称'); return; }
+            if (metricIds.length === 0) { wsy.error('至少勾选一项可测指标'); return; }
+
+            var btn = this;
+            btn.disabled = true;
+
+            wsy.post('/DeviceModel/Save', payload).then(function (res) {
+                btn.disabled = false;
+                if (res.code === 0) {
+                    modal.hide();
+                    wsy.ok(res.message);
+                    setTimeout(function () { location.reload(); }, 700);
+                } else {
+                    wsy.error(res.message);
+                }
+            }).catch(function () { btn.disabled = false; });
+        });
+    </script>
+}
